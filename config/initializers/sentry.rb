@@ -13,8 +13,11 @@
 # to the production project. The DSN is deliberately not committed — this
 # repository is public, and a published DSN invites junk events.
 #
-# send_default_pii ships request context (user IP, headers, bodies, query
-# strings — on the event AND on http breadcrumbs), and Sentry does NOT apply
+# Full data collection (sentry-ruby 7's `data_collection` defaults — the
+# successor to the deprecated `send_default_pii = true`) ships request context
+# (user IP, headers, bodies, query strings — on the event, on http breadcrumbs
+# and on http.client span URLs). Sentry's built-in deny list catches only
+# generic key names (token, secret, key…) and does NOT apply
 # Rails' filter_parameters to any of it. In this app that context carries live
 # auth material: Rodauth magic-link `key`s (in query strings, and literalized
 # into Sequel's SQL — Sequel uses no binds), session/remember cookies, MCP
@@ -35,7 +38,17 @@ if sentry_dsn.present?
     config.dsn = sentry_dsn
     config.enabled_environments = %w[production]
     config.breadcrumbs_logger = %i[active_support_logger http_logger]
-    config.send_default_pii = true
+    # sentry-ruby 7 deprecates send_default_pii (removed in 8.0) for the
+    # granular data_collection. Its defaults equal the old send_default_pii =
+    # true backfill; assign them explicitly because init backfills the PII-OFF
+    # settings. Same data as on 6.x — the scrubbing below still applies.
+    config.data_collection = Sentry::DataCollection.new
+
+    # sentry-ruby 7 turned Logs and Metrics on by default. This app shipped
+    # neither on 6.x, and log lines/metric attributes bypass the event scrub
+    # below — drop both so nothing new leaves the box.
+    config.before_send_log = ->(_log) {}
+    config.before_send_metric = ->(_metric) {}
 
     # Performance monitoring (#531): trace every request (low-traffic app —
     # lower towards 0.2 if event volume/quota ever becomes a concern) and
@@ -71,18 +84,25 @@ if sentry_dsn.present?
 
     param_filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
 
+    # sentry-ruby 7 hands the request query over already parsed (a Hash — or
+    # nil when Rack can't parse it); raw strings still come from Referers and
+    # span data.
     scrub_query = lambda do |query|
+      next param_filter.filter(query) if query.is_a?(Hash)
+
       Rack::Utils.build_query(param_filter.filter(Rack::Utils.parse_query(query)))
     rescue StandardError # rubocop:disable Move/BroadRescue -- fail closed: an unparseable query string (Rack raises on bad %-encoding) is dropped, never shipped raw — and a scrub failure must not lose the event itself
       "[FILTERED]"
     end
 
-    # Form bodies arrive as a Hash, everything else (JSON — e.g. MCP JSON-RPC —
-    # XML, plain text) as a raw String that ParameterFilter cannot see into:
-    # filter hashes key-wise, parse JSON and filter it, drop anything else.
+    # Form bodies arrive as a Hash; sentry-ruby 7 also parses JSON bodies (e.g.
+    # MCP JSON-RPC) into a Hash or Array; anything else (XML, plain text, a
+    # JSON parse error message) is a raw String that ParameterFilter cannot see
+    # into: filter structures key-wise, parse JSON strings and filter them, drop
+    # anything else.
     scrub_body = lambda do |data|
       case data
-      when Hash then param_filter.filter(data)
+      when Hash, Array then param_filter.filter({ "_" => data }).fetch("_")
       when String then JSON.generate(param_filter.filter({ "_" => JSON.parse(data) }).fetch("_"))
       else data
       end
@@ -193,6 +213,8 @@ if sentry_dsn.present?
         next unless (data = span[:data]).is_a?(Hash)
 
         data["http.query"] = scrub_query.call(data["http.query"]) if data["http.query"].is_a?(String)
+        # sentry-ruby 7 also appends that query to the span's `url` datum.
+        data["url"] = scrub_referer.call(data["url"]) if data["url"].is_a?(String)
         span[:data] = param_filter.filter(data)
       end
 
