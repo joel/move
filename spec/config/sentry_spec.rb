@@ -3,7 +3,7 @@
 require "rails_helper"
 require "sentry/test_helper"
 
-# #528 — Sentry ships request context with events (send_default_pii), but the
+# #528 — Sentry ships request context with events (data_collection), but the
 # raw payload can carry live auth material: the Rodauth magic-link `key` in
 # query strings (and literalized into Sequel's SQL), session/remember cookies,
 # MCP Bearer tokens, auth-mailer job arguments, and outbound OAuth bodies on
@@ -49,8 +49,9 @@ RSpec.describe "Sentry request scrubbing" do # rubocop:disable RSpec/DescribeCla
   it "redacts filtered params from the query string but keeps benign ones" do
     event = capture_event_for("https://demo.move-easy.org/auth?key=magic-link-secret&foo=bar")
 
-    expect(event.request.query_string).not_to include("magic-link-secret")
-    expect(event.request.query_string).to include("foo=bar")
+    # sentry-ruby 7 ships the query parsed (a Hash), not as the raw string.
+    expect(event.request.query_string.to_s).not_to include("magic-link-secret")
+    expect(event.request.query_string).to include("foo" => "bar")
   end
 
   it "drops an unparseable query string instead of shipping it raw or losing the event" do
@@ -58,8 +59,11 @@ RSpec.describe "Sentry request scrubbing" do # rubocop:disable RSpec/DescribeCla
     # exactly what a hostile client puts on the wire.
     event = capture_event_for("https://demo.move-easy.org/boxes", "QUERY_STRING" => "q=%ZZ")
 
+    # sentry-ruby 7 already drops a query Rack cannot parse (nil); the scrub
+    # still turns any raw string it is handed into "[FILTERED]".
     expect(event).to be_a(Sentry::ErrorEvent)
-    expect(event.request.query_string).to eq("[FILTERED]")
+    expect(event.request.to_h.to_s).not_to include("%ZZ")
+    expect(event.request.query_string).to be_nil.or eq("[FILTERED]")
   end
 
   it "drops cookies" do
@@ -98,14 +102,37 @@ RSpec.describe "Sentry request scrubbing" do # rubocop:disable RSpec/DescribeCla
     expect(event.request.data).to include("password" => "[FILTERED]", "room" => "kitchen")
   end
 
-  it "filters JSON bodies (kept as a raw string by Sentry) through filter_parameters" do
+  it "filters JSON bodies (parsed by Sentry since 7.0) through filter_parameters" do
     event = capture_event_for(
       "https://demo.move-easy.org/mcp",
       method: "POST", input: '{"token":"mcp-secret","room":"kitchen"}', "CONTENT_TYPE" => "application/json"
     )
 
-    expect(event.request.data).not_to include("mcp-secret")
-    expect(event.request.data).to include("kitchen")
+    expect(event.request.data.to_s).not_to include("mcp-secret")
+    expect(event.request.data).to include("room" => "kitchen")
+  end
+
+  it "filters top-level JSON array bodies too (Sentry leaves arrays unfiltered)" do
+    event = capture_event_for(
+      "https://demo.move-easy.org/mcp",
+      method: "POST", input: '[{"password":"array-secret","room":"kitchen"}]', "CONTENT_TYPE" => "application/json"
+    )
+
+    expect(event.request.data.to_s).not_to include("array-secret")
+    expect(event.request.data).to eq([{ "password" => "[FILTERED]", "room" => "kitchen" }])
+  end
+
+  it "drops Sentry Logs and Metrics (on by default since sentry-ruby 7; unscrubbed channels)" do
+    expect(Sentry.configuration.before_send_log.call(Object.new)).to be_nil
+    expect(Sentry.configuration.before_send_metric.call(Object.new)).to be_nil
+  end
+
+  it "collects the same request data the old send_default_pii = true did" do
+    collection = Sentry.configuration.data_collection
+
+    expect(collection.user_info).to be(true)
+    expect(collection.collect_incoming_http_body?).to be(true)
+    expect(collection.url_query_params.mode).to eq(:deny_list)
   end
 
   it "drops non-JSON raw bodies entirely" do
@@ -226,13 +253,16 @@ RSpec.describe "Sentry request scrubbing" do # rubocop:disable RSpec/DescribeCla
     transaction = Sentry.start_transaction(name: "spec", op: "http.server")
     span = transaction.start_child(op: "http.client", description: "GET https://oauth2.googleapis.com/tokeninfo")
     span.set_data("http.query", "id_token=one-tap-token")
-    span.set_data("url", "https://oauth2.googleapis.com/tokeninfo")
+    # sentry-ruby 7 appends the query to the url datum as well.
+    span.set_data("url", "https://oauth2.googleapis.com/tokeninfo?id_token=one-tap-token&alt=json")
     span.finish
     transaction.finish
     sent = sentry_events.last.spans.find { |s| s[:op] == "http.client" }
 
     expect(sent[:data]["http.query"]).not_to include("one-tap-token")
-    expect(sent[:data]["url"]).to eq("https://oauth2.googleapis.com/tokeninfo")
+    expect(sent[:data]["url"]).not_to include("one-tap-token")
+    expect(sent[:data]["url"]).to start_with("https://oauth2.googleapis.com/tokeninfo?")
+    expect(sent[:data]["url"]).to include("alt=json")
   end
 
   it "scrubs the request context on transactions too" do
