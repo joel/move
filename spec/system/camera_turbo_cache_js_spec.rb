@@ -141,17 +141,20 @@ RSpec.describe "In-app camera across Turbo caching (JS)", :js do
     describe "a Turbo cache during a shutter grab" do
       # Holds every canvas.toBlob until `__grab.release()`, which restores the
       # real toBlob first (the upload pipeline may encode again), and counts
-      # form submissions.
+      # form submissions and their settlements. Spec-thread DB reads wait for
+      # `ends`: a :js spec shares one connection with the server, so a
+      # Tenant.switch read racing the in-flight POST can flip its search_path.
       def hold_grab_js = <<~JS
         (() => {
           const original = HTMLCanvasElement.prototype.toBlob
-          const grab = window.__grab = { held: [], submits: 0 }
+          const grab = window.__grab = { held: [], submits: 0, ends: 0 }
           HTMLCanvasElement.prototype.toBlob = function (...args) { grab.held.push(() => original.apply(this, args)) }
           grab.release = () => {
             HTMLCanvasElement.prototype.toBlob = original
             grab.held.splice(0).forEach((encode) => encode())
           }
           document.addEventListener("turbo:submit-start", () => grab.submits++)
+          document.addEventListener("turbo:submit-end", () => grab.ends++)
         })()
       JS
 
@@ -160,6 +163,8 @@ RSpec.describe "In-app camera across Turbo caching (JS)", :js do
       def media_count
         Apartment::Tenant.switch(slug) { Media.where(box_id: seeded[:box].id).count }
       end
+
+      def upload_settled? = page.evaluate_script("window.__grab.ends") == 1
 
       def press_shutter_and_hold_grab
         page.execute_script(hold_grab_js)
@@ -174,6 +179,7 @@ RSpec.describe "In-app camera across Turbo caching (JS)", :js do
         cache_then_render_in_place
         page.execute_script("window.__grab.release()")
 
+        eventually { upload_settled? }
         eventually { media_count == 1 }
         expect(page.evaluate_script("window.__grab.submits")).to eq(1)
       end
@@ -191,6 +197,7 @@ RSpec.describe "In-app camera across Turbo caching (JS)", :js do
         expect(page.evaluate_script("window.__grab.submits")).to eq(0)
 
         page.execute_script('document.dispatchEvent(new Event("turbo:render"))')
+        eventually { upload_settled? }
         eventually { media_count == 1 }
         expect(page.evaluate_script("window.__grab.submits")).to eq(1)
       end
