@@ -37,7 +37,7 @@ class BoxesController < MoveScopedController
       summary: move_summary,
       selected_room_id: selected_room&.id,
       item_counts: @move.items.in_box.group(:box_id).count,
-      unpack_counts: @move.items.where(box: visible.where(status: "unpacking")).unpack_counts_by_box,
+      unpack_counts: @move.items.where(box: scope.where(status: "unpacking")).unpack_counts_by_box,
       editable: editable_move?,
       highlight_box_id: flash[:highlight_box_id]
     )

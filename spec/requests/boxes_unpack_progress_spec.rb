@@ -95,4 +95,20 @@ RSpec.describe "Boxes home — unpack progress (#1029)" do
 
     expect(queries.grep(/presence_state = 'removed'/).size).to eq(1)
   end
+
+  # #1038: with a room filter only the filtered boxes render, so the grouped
+  # count must cover only those, not every unpacking box in the Move.
+  it "counts only the unpacking boxes the room filter shows" do
+    kitchen = create(:room, move:, name: "Kitchen")
+    garage = create(:room, move:, name: "Garage")
+    shown = create(:box, move:, number: "1", room: kitchen, status: "unpacking")
+    hidden = create(:box, move:, number: "2", room: garage, status: "unpacking")
+    [shown, hidden].each { |box| create(:item, move:, box:, presence_state: "removed") }
+    allow(Views::Boxes::Index).to receive(:new).and_call_original
+
+    get move_boxes_path(move, room_id: kitchen.id)
+
+    expect(Views::Boxes::Index).to have_received(:new)
+      .with(hash_including(unpack_counts: { shown.id => [1, 1] }))
+  end
 end
