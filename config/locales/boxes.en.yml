@@ -23,6 +23,10 @@ en:
     filters:
       all: "All boxes"
       clear: "Clear filter"
+      # Status chip row (#1008).
+      status_label: "Filter by status"
+      any_status: "Any status"
+      status_count: "%{status} · %{count}"
     card:
       badge: "Box %{number}"
       no_room: "No room yet"
@@ -91,8 +95,8 @@ en:
     empty:
       title: "No boxes yet"
       description: "Add your first box to start packing this move."
-      filtered_title: "No boxes in this room"
-      filtered_description: "Try another room, or clear the filter to see every box."
+      filtered_title: "No boxes match this filter"
+      filtered_description: "Try another room or status, or clear the filter to see every box."
     create:
       created: "Box %{number} was added."
     duplicate:

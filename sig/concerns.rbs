@@ -44,6 +44,15 @@ module BoxGridItems
   def preload_item_tiles: (Array[untyped] items) -> void
 end
 
+# The Boxes home's room / status / sort filters (#1008).
+module BoxListFilters
+  def filter_room: () -> untyped
+
+  def filter_status: () -> String?
+
+  def sort_key: () -> String
+end
+
 # ReviewsController#move_photo responses (#874).
 module ReviewPhotoMoveResponses
   def photo_moved_response: (untyped target, completed_source: untyped) -> untyped
