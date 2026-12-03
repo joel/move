@@ -8,10 +8,21 @@ module Components
   class BoxCard < Components::Base
     include Phlex::Rails::Helpers::ButtonTo
 
-    #: (box: untyped, ?item_count: untyped, ?recognition_state: untyped, ?highlight: untyped, ?duplicatable: untyped) -> void
-    def initialize(box:, item_count: 0, recognition_state: nil, highlight: false, duplicatable: false)
+    # `unpack_count` is `[removed, total]` for an `unpacking` box (#1029), from
+    # BoxesController#unpack_counts' single grouped query; nil otherwise.
+
+    # @rbs box: untyped
+    # @rbs item_count: untyped
+    # @rbs unpack_count: [Integer, Integer]?
+    # @rbs recognition_state: untyped
+    # @rbs highlight: untyped
+    # @rbs duplicatable: untyped
+    # @rbs return: void
+    def initialize(box:, item_count: 0, unpack_count: nil, recognition_state: nil, highlight: false,
+                   duplicatable: false)
       @box = box
       @item_count = item_count
+      @unpack_count = unpack_count
       @recognition_state = recognition_state
       @highlight = highlight
       @duplicatable = duplicatable
@@ -120,9 +131,9 @@ module Components
       lambda do |card|
         card.div(class: "flex justify-between text-label-caps uppercase text-muted") do
           card.span { status_label }
-          card.span { items_label }
+          card.span { bar_label }
         end
-        card.render Components::Ui::ProgressBar.new(value: box.packed? ? 100 : 0, max: 100)
+        card.render progress_bar
         next unless box.missing_dimensions?
 
         card.div(class: "flex items-center gap-1.5 text-label-caps uppercase text-secondary") do
@@ -130,6 +141,35 @@ module Components
           card.span { I18n.t("boxes.card.missing_dimensions") }
         end
       end
+    end
+
+    # Packing/sealed/in-transit keep the "packed" bar; an unpacking box fills by
+    # unpacked/total items; an unpacked box is past packing, so full (#1029).
+
+    #: () -> Components::Ui::ProgressBar
+    def progress_bar
+      if unpack_progress?
+        removed, total = @unpack_count
+        Components::Ui::ProgressBar.new(value: removed, max: total)
+      else
+        Components::Ui::ProgressBar.new(value: @box.packed? ? 100 : 0, max: 100)
+      end
+    end
+
+    #: () -> untyped
+    def bar_label
+      return items_label unless unpack_progress?
+
+      removed, total = @unpack_count
+      I18n.t("boxes.card.unpacked_count", count: removed, total: total)
+    end
+
+    # Only an unpacking box with at least one item has a meaningful ratio; an
+    # empty one keeps the plain "No items yet" label.
+
+    #: () -> bool
+    def unpack_progress?
+      @box.unpacking? && !@unpack_count.nil? && @unpack_count.last.positive?
     end
 
     #: () -> untyped

@@ -52,6 +52,18 @@ class Item < ApplicationRecord
   # family is built from trusted names, not the AI's first guess (#1006).
   scope :confirmed_in_box, -> { in_box.where(review_state: %w[confirmed auto_confirmed]) }
 
+  # Per-box unpack progress (#1029): removed and total (kept) items for each box
+  # in this relation, in ONE grouped query — never a per-card query or a Ruby
+  # count. Returns { box_id => [removed, total] }.
+
+  # @rbs skip
+  def self.unpack_counts_by_box
+    group(:box_id)
+      .pluck(:box_id, Arel.sql("COUNT(*) FILTER (WHERE items.presence_state = 'removed')"),
+             Arel.sql("COUNT(*)"))
+      .to_h { |box_id, removed, total| [box_id, [removed.to_i, total.to_i]] }
+  end
+
   #: () -> bool
   def removed?
     presence_state == "removed"

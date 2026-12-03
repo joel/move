@@ -15,12 +15,13 @@ module Views
       # @rbs sort_key: untyped
       # @rbs selected_room_id: untyped
       # @rbs item_counts: untyped
+      # @rbs unpack_counts: untyped
       # @rbs editable: untyped
       # @rbs highlight_box_id: untyped
       # @rbs return: void
       def initialize(move:, boxes:, rooms:, summary:, sort_key: Box::DEFAULT_SORT,
-                     selected_room_id: nil, item_counts: {}, editable: false,
-                     highlight_box_id: nil)
+                     selected_room_id: nil, item_counts: {}, unpack_counts: {},
+                     editable: false, highlight_box_id: nil)
         @move = move
         @boxes = boxes
         @rooms = rooms
@@ -28,6 +29,7 @@ module Views
         @sort_key = sort_key
         @selected_room_id = selected_room_id
         @item_counts = item_counts
+        @unpack_counts = unpack_counts
         @editable = editable
         @highlight_box_id = highlight_box_id
       end
@@ -186,6 +188,7 @@ module Views
           @boxes.each do |box|
             render Components::BoxCard.new(
               box: box, item_count: @item_counts[box.id].to_i,
+              unpack_count: @unpack_counts[box.id],
               highlight: box.id == @highlight_box_id,
               duplicatable: @editable
             )
