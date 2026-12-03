@@ -47,3 +47,6 @@
 # Ignore locally-installed gems.
 /vendor/bundle/
 .gem_rbs_collection/
+
+# Local CodeDen workspace files.
+.codeden/
