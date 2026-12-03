@@ -14,6 +14,9 @@ import { Controller } from "@hotwired/stimulus"
 //                            the stream lands — a restored row's new home;
 //   data-refocus-sibling     focus the nearest surviving identified sibling,
 //                            next first, then previous — the next row to tick.
+//                            A form with no identified sibling (the last row)
+//                            and no submitter id is not tracked at all; on the
+//                            checklist that tap completes the box and redirects.
 // Both are captured at submit-start, while the form is still in the DOM, and
 // tried before the ancestor fallback — but ONLY when the submission succeeded.
 // A refused one (a 422 failure stream) leaves the form in place, so focus
@@ -35,8 +38,12 @@ export default class extends Controller {
       const submitter = event.detail?.formSubmission?.submitter
       const form = event.target
       if (!submitter || !this.element.contains(form)) return
-      this.handoffIds = this.declaredHandoff(form)
-      if (!submitter.id && this.handoffIds.length === 0) return
+      // Decide whether to track this submission BEFORE touching any state: an
+      // untracked form starting while a tracked one is in flight must not wipe
+      // the pending hand-off (#1043).
+      const handoffIds = this.declaredHandoff(form)
+      if (!submitter.id && handoffIds.length === 0) return
+      this.handoffIds = handoffIds
       this.pendingId = submitter.id || null
       this.form = form
       this.formId = form.id || null
@@ -103,12 +110,10 @@ export default class extends Controller {
     return sibling
   }
 
-  // A host's first control; else the host itself when it opts into
-  // programmatic focus (tabindex) — e.g. a section showing an empty state.
+  // The host itself when it is a control, else its first control.
   focusableIn(host) {
     if (!host) return null
-    return host.matches("button, a[href]") ? host
-      : host.querySelector("button, a[href]") || (host.hasAttribute("tabindex") ? host : null)
+    return host.matches("button, a[href]") ? host : host.querySelector("button, a[href]")
   }
 
   disconnect() {

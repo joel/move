@@ -51,7 +51,9 @@ RSpec.describe "Unpacking" do
       expect(remaining.ancestors("[data-controller~='refocus']")).not_to be_empty
       expect(remaining["data-refocus-sibling"]).to eq("true")
       expect(unpacked["data-refocus-to"]).to eq(Components::Unpacking::ItemRow.dom_id(lamp, :remaining))
-      expect(html.at_css("##{Components::Unpacking::RemainingSection::ID}")["tabindex"]).to eq("-1")
+      # No all-clear focus host (#1040): unpacking the last row redirects
+      # (spec below), so the section is never a stream-time focus target.
+      expect(html.at_css("##{Components::Unpacking::RemainingSection::ID}")["tabindex"]).to be_nil
     end
 
     it "renders the celebration for an unpacked box" do

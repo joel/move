@@ -67,8 +67,9 @@ module Components
 
       # Where the checklist's refocus controller puts keyboard focus once this
       # row's stream removes it (#1030): unpacking hands off to the next
-      # remaining row (previous if it was last, else the section); restoring
-      # follows the item to its new row in Remaining.
+      # remaining row (previous if it was last; unpacking the only one
+      # completes the box and redirects); restoring follows the item to its
+      # new row in Remaining.
 
       #: () -> Hash[Symbol, String]
       def focus_handoff
