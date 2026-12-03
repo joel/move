@@ -8,17 +8,34 @@ import { Controller } from "@hotwired/stimulus"
 // this controller's element), then refocus that id once the submission ends
 // and the stream has been applied.
 //
+// A form whose submission removes its own row can declare where focus goes
+// instead (#1030 — the E3 checklist tap-loop):
+//   data-refocus-to="<id>"   focus that element (or its first control) once
+//                            the stream lands — a restored row's new home;
+//   data-refocus-sibling     focus the nearest surviving identified sibling,
+//                            next first, then previous — the next row to tick.
+// Both are captured at submit-start, while the form is still in the DOM, and
+// tried before the ancestor fallback — but ONLY when the submission succeeded.
+// A refused one (a 422 failure stream) leaves the form in place, so focus
+// goes back to the form's own control instead (Codex #1033).
+//
 // Listeners are attached to document in connect() (not via data-action) so
 // the Stimulus scope trap can't silently disable them; the element.contains
 // guard keeps the capture scoped to this surface.
 export default class extends Controller {
   connect() {
     this.pendingId = null
+    this.formId = null
+    this.handoffIds = []
     this.ancestorIds = []
     this.onSubmitStart = (event) => {
       const submitter = event.detail?.formSubmission?.submitter
-      if (!submitter?.id || !this.element.contains(event.target)) return
-      this.pendingId = submitter.id
+      const form = event.target
+      if (!submitter || !this.element.contains(form)) return
+      this.handoffIds = this.declaredHandoff(form)
+      if (!submitter.id && this.handoffIds.length === 0) return
+      this.pendingId = submitter.id || null
+      this.formId = form.id || null
       // Fallback anchors: every identified ancestor, nearest first. Whichever
       // survives the stream hosts focus when the submitter itself was removed
       // — a bulk "Unpack photo" removes its own button (card survives), a
@@ -30,12 +47,15 @@ export default class extends Controller {
         node = node.parentElement?.closest("[id]") ?? null
       }
     }
-    this.onSubmitEnd = () => {
+    this.onSubmitEnd = (event) => {
       const id = this.pendingId
-      const ancestorIds = this.ancestorIds
+      const handoff = event.detail?.success ? this.handoffIds : [this.formId]
+      const hostIds = [...handoff, ...this.ancestorIds].filter(Boolean)
       this.pendingId = null
+      this.formId = null
+      this.handoffIds = []
       this.ancestorIds = []
-      if (!id) return
+      if (!id && hostIds.length === 0) return
       // turbo:submit-end can fire BEFORE the response's streams render: a
       // morph preserves whatever we focus (node identity survives), but a
       // replace swaps the node out from under an early focus and drops it to
@@ -47,8 +67,8 @@ export default class extends Controller {
         const active = document.activeElement
         const focusLost = !active || active === document.body || !active.isConnected
         if (focusLost) {
-          const host = ancestorIds.map((aid) => document.getElementById(aid)).find(Boolean)
-          const target = document.getElementById(id) || host?.querySelector("button, a[href]")
+          const host = hostIds.map((hid) => document.getElementById(hid)).find(Boolean)
+          const target = (id && document.getElementById(id)) || this.focusableIn(host)
           target?.focus()
         }
         if (triesLeft > 0) requestAnimationFrame(() => attempt(triesLeft - 1))
@@ -57,6 +77,32 @@ export default class extends Controller {
     }
     document.addEventListener("turbo:submit-start", this.onSubmitStart)
     document.addEventListener("turbo:submit-end", this.onSubmitEnd)
+  }
+
+  // Declared hand-off targets for a form that removes itself (see above).
+  declaredHandoff(form) {
+    const ids = []
+    if (form.dataset.refocusTo) ids.push(form.dataset.refocusTo)
+    if (form.hasAttribute("data-refocus-sibling")) {
+      const next = this.identifiedSibling(form, "nextElementSibling")
+      const previous = this.identifiedSibling(form, "previousElementSibling")
+      ids.push(next?.id, previous?.id)
+    }
+    return ids.filter(Boolean)
+  }
+
+  identifiedSibling(node, direction) {
+    let sibling = node[direction]
+    while (sibling && !sibling.id) sibling = sibling[direction]
+    return sibling
+  }
+
+  // A host's first control; else the host itself when it opts into
+  // programmatic focus (tabindex) — e.g. a section showing an empty state.
+  focusableIn(host) {
+    if (!host) return null
+    return host.matches("button, a[href]") ? host
+      : host.querySelector("button, a[href]") || (host.hasAttribute("tabindex") ? host : null)
   }
 
   disconnect() {

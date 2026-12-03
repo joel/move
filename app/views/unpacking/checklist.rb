@@ -25,7 +25,9 @@ module Views
 
       #: () -> void
       def view_template
-        div(class: "mx-auto flex w-full max-w-2xl flex-col gap-section-gap") do
+        # `refocus` hands keyboard focus to a deliberate row after each tap
+        # streams the tapped row away (#1030, UX rule 5).
+        div(class: "mx-auto flex w-full max-w-2xl flex-col gap-section-gap", data: { controller: "refocus" }) do
           back_link
           header
           render Components::Unpacking::ProgressCard.new(remaining_count: @remaining.size, total: total)

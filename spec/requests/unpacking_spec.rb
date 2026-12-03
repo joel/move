@@ -36,6 +36,24 @@ RSpec.describe "Unpacking" do
       expect(response.body).not_to match(/<button[^>]*\bid="#{dom_id}"/o)
     end
 
+    # #1030 — each row declares where the refocus controller sends keyboard
+    # focus once its stream removes it (behaviour: unpacking_focus_js_spec.rb).
+    it "declares each row's focus hand-off inside a refocus controller" do
+      box = create(:box, :with_room, move:, status: "unpacking")
+      plates = create(:item, move:, box:, presence_state: "in_box")
+      lamp = create(:item, move:, box:, presence_state: "removed")
+
+      get move_box_unpacking_path(move, box)
+
+      html = response.parsed_body
+      remaining = html.at_css("form##{Components::Unpacking::ItemRow.dom_id(plates, :remaining)}")
+      unpacked = html.at_css("form##{Components::Unpacking::ItemRow.dom_id(lamp, :unpacked)}")
+      expect(remaining.ancestors("[data-controller~='refocus']")).not_to be_empty
+      expect(remaining["data-refocus-sibling"]).to eq("true")
+      expect(unpacked["data-refocus-to"]).to eq(Components::Unpacking::ItemRow.dom_id(lamp, :remaining))
+      expect(html.at_css("##{Components::Unpacking::RemainingSection::ID}")["tabindex"]).to eq("-1")
+    end
+
     it "renders the celebration for an unpacked box" do
       box = create(:box, :with_room, move:, number: "8", status: "unpacked")
 
