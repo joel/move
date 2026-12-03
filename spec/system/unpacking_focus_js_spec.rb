@@ -102,6 +102,19 @@ RSpec.describe "Unpacking checklist focus (JS)", :js do
     expect_focus_in(row_id(mugs, :remaining))
   end
 
+  # Codex #1033 P2: a refused toggle (422 failure stream) leaves the row in
+  # place, so focus returns to it, never to the sibling the hand-off names.
+  it "keeps focus on the tapped row when the unpack is refused" do
+    plates, = seeded[:items]
+    refusal = instance_double(Items::Unpack, call: Dry::Monads::Failure(:conflict))
+    allow(Items::Unpack).to receive(:new).and_return(refusal)
+    press_row(plates, :remaining)
+
+    expect(page).to have_text(I18n.t("unpacking.flash.remove_failed", name: plates.name))
+    expect(page).to have_css("form##{row_id(plates, :remaining)}")
+    expect_focus_in(row_id(plates, :remaining))
+  end
+
   it "moves focus to the restored item's row in the Remaining section" do
     lamp = seeded[:lamp]
     press_row(lamp, :unpacked)

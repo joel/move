@@ -15,7 +15,9 @@ import { Controller } from "@hotwired/stimulus"
 //   data-refocus-sibling     focus the nearest surviving identified sibling,
 //                            next first, then previous — the next row to tick.
 // Both are captured at submit-start, while the form is still in the DOM, and
-// tried before the ancestor fallback.
+// tried before the ancestor fallback — but ONLY when the submission succeeded.
+// A refused one (a 422 failure stream) leaves the form in place, so focus
+// goes back to the form's own control instead (Codex #1033).
 //
 // Listeners are attached to document in connect() (not via data-action) so
 // the Stimulus scope trap can't silently disable them; the element.contains
@@ -23,6 +25,7 @@ import { Controller } from "@hotwired/stimulus"
 export default class extends Controller {
   connect() {
     this.pendingId = null
+    this.formId = null
     this.handoffIds = []
     this.ancestorIds = []
     this.onSubmitStart = (event) => {
@@ -32,6 +35,7 @@ export default class extends Controller {
       this.handoffIds = this.declaredHandoff(form)
       if (!submitter.id && this.handoffIds.length === 0) return
       this.pendingId = submitter.id || null
+      this.formId = form.id || null
       // Fallback anchors: every identified ancestor, nearest first. Whichever
       // survives the stream hosts focus when the submitter itself was removed
       // — a bulk "Unpack photo" removes its own button (card survives), a
@@ -43,10 +47,12 @@ export default class extends Controller {
         node = node.parentElement?.closest("[id]") ?? null
       }
     }
-    this.onSubmitEnd = () => {
+    this.onSubmitEnd = (event) => {
       const id = this.pendingId
-      const hostIds = [...this.handoffIds, ...this.ancestorIds]
+      const handoff = event.detail?.success ? this.handoffIds : [this.formId]
+      const hostIds = [...handoff, ...this.ancestorIds].filter(Boolean)
       this.pendingId = null
+      this.formId = null
       this.handoffIds = []
       this.ancestorIds = []
       if (!id && hostIds.length === 0) return
