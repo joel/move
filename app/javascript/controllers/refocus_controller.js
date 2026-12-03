@@ -21,10 +21,13 @@ import { Controller } from "@hotwired/stimulus"
 //
 // Listeners are attached to document in connect() (not via data-action) so
 // the Stimulus scope trap can't silently disable them; the element.contains
-// guard keeps the capture scoped to this surface.
+// guard keeps the capture scoped to this surface, and submit-end only consumes
+// the capture for the very form that started it — an unrelated Turbo form
+// finishing mid-flight must not clear a pending hand-off (#1035).
 export default class extends Controller {
   connect() {
     this.pendingId = null
+    this.form = null
     this.formId = null
     this.handoffIds = []
     this.ancestorIds = []
@@ -35,6 +38,7 @@ export default class extends Controller {
       this.handoffIds = this.declaredHandoff(form)
       if (!submitter.id && this.handoffIds.length === 0) return
       this.pendingId = submitter.id || null
+      this.form = form
       this.formId = form.id || null
       // Fallback anchors: every identified ancestor, nearest first. Whichever
       // survives the stream hosts focus when the submitter itself was removed
@@ -48,10 +52,12 @@ export default class extends Controller {
       }
     }
     this.onSubmitEnd = (event) => {
+      if (!this.form || event.target !== this.form) return
       const id = this.pendingId
       const handoff = event.detail?.success ? this.handoffIds : [this.formId]
       const hostIds = [...handoff, ...this.ancestorIds].filter(Boolean)
       this.pendingId = null
+      this.form = null
       this.formId = null
       this.handoffIds = []
       this.ancestorIds = []
