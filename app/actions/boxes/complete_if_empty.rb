@@ -17,7 +17,8 @@ module Boxes
     # `unpacked` and no-ops. `box.items` deliberately (not authorized_scope —
     # completion is a domain fact, not a policy view); Item's kept
     # default_scope keeps a discarded straggler from blocking completion.
-    # Emits nothing itself (TransitionStatus emits box.status_changed; its
+    # Emits nothing itself (TransitionStatus emits box.status_changed,
+    # deferred until this box-locked transaction commits — #1031; its
     # ensure_writable also re-fences archived Moves, so no guard leads here —
     # the not-applicable path writes nothing).
     # Returns Success(box) when this call completed the box, else Success(nil).

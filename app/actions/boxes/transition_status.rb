@@ -43,7 +43,7 @@ module Boxes
     # callers that already hold the box lock (MarkFound's NO KEY UPDATE,
     # CompleteIfEmpty's stronger FOR UPDATE) and keeps the box-before-items
     # order of #757/#840 — the unpacked cascade writes items only after the box
-    # is locked. The emit stays after the write, outside the lock block.
+    # is locked. The emit is deferred past the outermost commit (emit_event).
 
     #: (untyped box, untyped to, untyped description, String? from) -> Dry::Monads::Result[untyped, untyped]
     def transition_locked(box, to, description, from)
@@ -92,20 +92,30 @@ module Boxes
       box.items.in_box.update_all(presence_state: "removed", updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
     end
 
+    # The emits wait for the OUTERMOST transaction to commit (#1031). Two
+    # callers wrap this call in their own box lock (FindLists::MarkFound's
+    # auto-open, Boxes::CompleteIfEmpty's auto-complete), so
+    # transition_locked's with_lock joins their transaction and releasing it
+    # commits nothing. The subscribers run synchronously, record activity,
+    # enqueue onto the separate queue DB and broadcast Turbo Streams, so an
+    # in-transaction emit would expose pre-commit state, or a transition that
+    # later rolls back. With no transaction open (the controllers,
+    # BulkTransition) it emits at once; on rollback it never emits. The
+    # payloads are captured now, not at commit (the #965 MarkRemoved pattern).
+
     #: (untyped box, untyped to, untyped actor) -> Dry::Monads::Success[nil]
     def emit_event(box, to, actor)
-      Rails.event.notify(
-        "box.status_changed", box_id: box.id, move_id: box.move_id, to: to, actor_id: actor&.id
-      )
-      # A seal that also stored a description changed a Logidze-tracked column, so
-      # it advanced the box's version. The activity feed only marks `box.updated`
-      # rows revertable and reverts to the *latest* tracked version, so emit
-      # `box.updated` too — otherwise that version has no revertable row and the
-      # feed's revert target drifts off the displayed edit (Codex review).
-      if box.saved_change_to_description?
-        Rails.event.notify(
-          "box.updated", box_id: box.id, move_id: box.move_id, editor_id: actor&.id
-        )
+      payload = { box_id: box.id, move_id: box.move_id }
+      described = box.saved_change_to_description?
+      ActiveRecord.after_all_transactions_commit do
+        Rails.event.notify("box.status_changed", **payload, to: to, actor_id: actor&.id)
+        # A seal that also stored a description changed a Logidze-tracked
+        # column, so it advanced the box's version. The activity feed only
+        # marks `box.updated` rows revertable and reverts to the *latest*
+        # tracked version, so emit `box.updated` too — otherwise that version
+        # has no revertable row and the feed's revert target drifts off the
+        # displayed edit (Codex review).
+        Rails.event.notify("box.updated", **payload, editor_id: actor&.id) if described
       end
       Success()
     end

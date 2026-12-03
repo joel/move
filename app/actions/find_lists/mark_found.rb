@@ -67,7 +67,7 @@ module FindLists
     # physically opened at the destination — reflect that (#738): transition
     # it to `unpacking` (Boxes::TransitionStatus re-validates, re-checks
     # ensure_writable, and emits box.status_changed, so the auto-open lands in
-    # the activity feed). A `packing` box is origin-side and deliberately NOT
+    # the activity feed; that emit waits for this box lock to commit, #1031). A `packing` box is origin-side and deliberately NOT
     # fast-forwarded; `unpacking`/`unpacked` are already open. Sits after the
     # replay guard, so a replayed submit never re-transitions; Restore never
     # auto-reverts (reopen semantics — box status is a user call).
