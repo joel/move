@@ -27,17 +27,17 @@ class BoxesController < MoveScopedController
     # room_id is treated as a cleared filter, never a stray query.
     selected_room = filter_room
     visible = authorized_scope(@move.boxes)
-    scope = visible.includes(:room)
-    scope = scope.where(room: selected_room) if selected_room
+    scope = selected_room ? visible.where(room: selected_room) : visible
 
     render Views::Boxes::Index.new(
       move: @move,
-      boxes: scope.sorted_by(sort_key),
+      boxes: scope.includes(:room).sorted_by(sort_key),
       sort_key: sort_key,
       rooms: @move.rooms.holding_boxes(visible, keep: selected_room),
       summary: move_summary,
       selected_room_id: selected_room&.id,
       item_counts: @move.items.in_box.group(:box_id).count,
+      unpack_counts: @move.items.where(box: visible.where(status: "unpacking")).unpack_counts_by_box,
       editable: editable_move?,
       highlight_box_id: flash[:highlight_box_id]
     )

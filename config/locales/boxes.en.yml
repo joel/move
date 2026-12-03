@@ -30,6 +30,8 @@ en:
       items:
         one: "1 item"
         other: "%{count} items"
+      # Unpacking box's micro-bar label (#1029).
+      unpacked_count: "%{count} of %{total} unpacked"
       missing_dimensions: "Add dimensions"
     # Badge shown on the box header + card when the box is marked fragile (Phase A).
     fragile_badge: "Fragile"
