@@ -41,7 +41,9 @@ class Item < ApplicationRecord
   # false-positive) must not linger in pending counts. The ONE definition shared
   # by the box badge, the boxes-home summary, the move cards and the review queue.
   scope :unreviewed, -> { in_box.where(review_state: %w[pending_review needs_correction]) }
-  scope :ordered, -> { order(created_at: :asc) }
+  # id breaks created_at ties (one recognition batch shares a timestamp), so
+  # every render agrees on the order (#1039).
+  scope :ordered, -> { order(created_at: :asc, id: :asc) }
   # The default search set (Domain §7.4): items still in their box, leaving out
   # only needs_correction and removed ones (a false positive is removed). A
   # pending_review item is included — a fresh capture must be findable before

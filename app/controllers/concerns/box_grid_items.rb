@@ -14,12 +14,14 @@ module BoxGridItems
 
   # The grid's standalone items, newest first: the full render's membership
   # (no photo card of this box represents them) and order (the reverse of
-  # Item.ordered), with their tiles preloaded.
+  # Item.ordered, id tiebreaker included, so items sharing a created_at keep
+  # their place when a stream redraws the region, #1039), with their tiles
+  # preloaded.
   def standalone_grid_items
     scope = authorized_scope(@box.items)
     items = scope.where(source_media_id: nil)
                  .or(scope.where.not(source_media_id: @box.media.ready.not_generated.select(:id)))
-                 .order(created_at: :desc).to_a
+                 .order(created_at: :desc, id: :desc).to_a
     preload_item_tiles(items.select(&:source_media_id))
     items
   end

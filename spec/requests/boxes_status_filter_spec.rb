@@ -129,6 +129,16 @@ RSpec.describe "Boxes home — status filter (#1008)" do
     end
   end
 
+  it "keeps the sort on the filtered empty state's Clear filter (#1044)" do
+    kitchen = create(:room, move:, name: "Kitchen")
+    create(:box, move:, room: kitchen, status: "packing")
+
+    get move_boxes_path(move, room_id: kitchen.id, status: "sealed", sort: "weight")
+
+    clear = response.parsed_body.css("a").find { |a| a.text.squish == I18n.t("boxes.filters.clear") }
+    expect(clear["href"]).to eq(move_boxes_path(move, sort: "weight"))
+  end
+
   # Faceting goes both ways (Codex on #1042): a room with no box of the active
   # status gets no chip, but the selected room stays so it can be cleared.
   it "shows room chips only for rooms holding boxes of the active status" do
