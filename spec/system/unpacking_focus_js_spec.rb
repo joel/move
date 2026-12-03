@@ -1,0 +1,112 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# #1030 — the E3 checklist is a keyboard tap-loop: unpacking or restoring a
+# row streams that row away (turbo_stream.remove + a section replace), so the
+# focused control is destroyed. Focus must land on a deliberate target, not
+# fall to <body> (UX rule 5):
+#   - unpack a row  → the next remaining row (previous if it was last; the
+#                     all-clear section when none remain),
+#   - restore a row → that item's row in the Remaining section.
+#
+# Tenant/host setup mirrors review_pending_edits_js_spec.rb (a real Apartment
+# tenant on `<slug>.lvh.me`, since the browser hits a separate server thread).
+RSpec.describe "Unpacking checklist focus (JS)", :js do
+  let(:slug) { "jsunpackfocus" }
+  let(:user) { create(:user) }
+
+  # Three in-box items (ordered by created_at) plus one already unpacked.
+  let!(:seeded) do
+    Apartment::Tenant.switch(slug) do
+      move = create(:move, created_by: user)
+      box = create(:box, move:, number: "1", status: "unpacking")
+      items = %w[Plates Bowls Mugs].each_with_index.map do |name, i|
+        create(:item, move:, box:, name:, presence_state: "in_box", created_at: i.minutes.from_now)
+      end
+      lamp = create(:item, move:, box:, name: "Lamp", presence_state: "removed")
+      { move:, box:, items:, lamp: }
+    end
+  end
+
+  around do |example|
+    original_zone = Rails.application.config.x.tenant_zone
+    original_app_host = Capybara.app_host
+    original_include_port = Capybara.always_include_port
+
+    Rails.application.config.x.tenant_zone = "lvh.me"
+    Capybara.app_host = "http://#{slug}.lvh.me"
+    Capybara.always_include_port = true
+
+    Apartment::Tenant.drop(slug) if Apartment.tenant_names.include?(slug)
+    Organizations::Create.new.call(name: "JS Unpack Focus Org", slug: slug, owner: user).value!
+
+    example.run
+  ensure
+    Apartment::Tenant.drop(slug) if Apartment.tenant_names.include?(slug)
+    Rails.application.config.x.tenant_zone = original_zone
+    Capybara.app_host = original_app_host
+    Capybara.always_include_port = original_include_port
+  end
+
+  def row_id(item, variant) = Components::Unpacking::ItemRow.dom_id(item, variant)
+  def focused_form_id = page.evaluate_script("document.activeElement?.closest('form')?.id")
+
+  # The hand-off lands a few frames after the stream; poll rather than sleep.
+  def expect_focus_in(form_id, timeout: 3)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+    sleep 0.05 until focused_form_id == form_id || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+    expect(focused_form_id).to eq(form_id),
+                               "focus is on #{page.evaluate_script("document.activeElement?.tagName")}"
+  end
+
+  # Keyboard activation: focus the row's button, press Enter.
+  def press_row(item, variant)
+    button = find("form##{row_id(item, variant)} button")
+    page.execute_script("arguments[0].focus()", button)
+    button.send_keys(:enter)
+  end
+
+  before do
+    login_as(user: user)
+    visit move_box_unpacking_path(seeded[:move], seeded[:box])
+    find("form##{row_id(seeded[:items].first, :remaining)}")
+  end
+
+  it "moves focus to the next remaining row after unpacking one" do
+    plates, bowls, = seeded[:items]
+    press_row(plates, :remaining)
+
+    expect(page).to have_css("form##{row_id(plates, :unpacked)}")
+    expect(page).to have_no_css("form##{row_id(plates, :remaining)}")
+    expect_focus_in(row_id(bowls, :remaining))
+  end
+
+  it "moves focus to the previous row when the unpacked row was the last one" do
+    _, bowls, mugs = seeded[:items]
+    press_row(mugs, :remaining)
+
+    expect(page).to have_css("form##{row_id(mugs, :unpacked)}")
+    expect_focus_in(row_id(bowls, :remaining))
+  end
+
+  it "lets a keyboard user work down the box with Enter alone" do
+    plates, bowls, mugs = seeded[:items]
+    press_row(plates, :remaining)
+    expect(page).to have_css("form##{row_id(plates, :unpacked)}")
+    expect_focus_in(row_id(bowls, :remaining))
+
+    # No re-focusing: Enter lands on whatever the hand-off focused.
+    page.driver.browser.action.send_keys(:enter).perform
+    expect(page).to have_css("form##{row_id(bowls, :unpacked)}")
+    expect_focus_in(row_id(mugs, :remaining))
+  end
+
+  it "moves focus to the restored item's row in the Remaining section" do
+    lamp = seeded[:lamp]
+    press_row(lamp, :unpacked)
+
+    expect(page).to have_css("form##{row_id(lamp, :remaining)}")
+    expect_focus_in(row_id(lamp, :remaining))
+  end
+end

@@ -39,7 +39,8 @@ module Components
           # child of the section), NOT the inner <button> — otherwise
           # turbo_stream.remove(dom_id) strips only the button and leaves an empty
           # form behind as a ghost gap whenever the section isn't fully replaced.
-          button_to(action_path, method: :patch, form: { id: dom_id }, class: button_classes, **button_attrs) do
+          button_to(action_path, method: :patch, form: { id: dom_id, data: focus_handoff },
+                                 class: button_classes, **button_attrs) do
             row_body
           end
         else
@@ -62,6 +63,16 @@ module Components
         else
           move_box_unpacking_restore_path(@move, @box, @item)
         end
+      end
+
+      # Where the checklist's refocus controller puts keyboard focus once this
+      # row's stream removes it (#1030): unpacking hands off to the next
+      # remaining row (previous if it was last, else the section); restoring
+      # follows the item to its new row in Remaining.
+
+      #: () -> Hash[Symbol, String]
+      def focus_handoff
+        remaining? ? { refocus_sibling: "true" } : { refocus_to: self.class.dom_id(@item, :remaining) }
       end
 
       #: () -> String

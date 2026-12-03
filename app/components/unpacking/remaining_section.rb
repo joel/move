@@ -20,7 +20,9 @@ module Components
 
       #: () -> void
       def view_template
-        section(id: ID, class: "flex flex-col gap-stack-gap") do
+        # tabindex -1: the refocus controller's last-resort focus host when the
+        # list empties into the all-clear state (#1030) — never a tab stop.
+        section(id: ID, class: "flex flex-col gap-stack-gap", tabindex: "-1") do
           h2(class: "text-headline-md text-text-warm") { I18n.t("unpacking.remaining_title") }
           if @remaining.any?
             @remaining.each do |item|
