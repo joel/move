@@ -122,4 +122,28 @@ RSpec.describe "Unpacking checklist focus (JS)", :js do
     expect(page).to have_css("form##{row_id(lamp, :remaining)}")
     expect_focus_in(row_id(lamp, :remaining))
   end
+
+  # #1035 — the hand-off is captured only for forms inside the checklist, but
+  # was consumed by ANY document-level turbo:submit-end. An unrelated Turbo form
+  # finishing while the restore is still in flight must not clear it. The
+  # restore's fetch is held 600ms (past the render window) and, as soon as it
+  # starts, a form outside the surface dispatches the submit-end Turbo would.
+  it "keeps the hand-off when an unrelated Turbo form finishes mid-flight" do
+    lamp = seeded[:lamp]
+    page.execute_script(<<~JS)
+      const fetchNow = window.fetch.bind(window)
+      window.fetch = (...args) => new Promise((resolve) => setTimeout(resolve, 600)).then(() => fetchNow(...args))
+      const outside = document.createElement("form")
+      outside.id = "unrelated-form"
+      document.body.appendChild(outside)
+      document.addEventListener("turbo:submit-start", (event) => {
+        if (event.target === outside) return
+        outside.dispatchEvent(new CustomEvent("turbo:submit-end", { bubbles: true, detail: { success: true } }))
+      }, { once: true })
+    JS
+    press_row(lamp, :unpacked)
+
+    expect(page).to have_css("form##{row_id(lamp, :remaining)}")
+    expect_focus_in(row_id(lamp, :remaining))
+  end
 end
