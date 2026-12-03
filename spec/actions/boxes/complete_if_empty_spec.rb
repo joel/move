@@ -99,4 +99,22 @@ RSpec.describe Boxes::CompleteIfEmpty do
     expect(result).to eq(Dry::Monads::Failure(:move_archived))
     expect(box.reload.status).to eq("unpacking")
   end
+
+  # #1031: CompleteIfEmpty calls TransitionStatus inside its own FOR UPDATE
+  # box lock, so the emit must wait for that outer transaction to commit.
+  # Under transactional fixtures only the fixture wrapper is open then
+  # (depth 1); an emit inside the box lock runs at depth 2.
+  it "emits box.status_changed only after the box-locked completion commits (#1031)" do
+    box = create(:box, :with_room, move:, status: "unpacking")
+    create(:item, move:, box:, presence_state: "removed")
+    depths = [] #: Array[Integer]
+    allow(Rails.event).to receive(:notify).and_wrap_original do |original, name, *args, **kwargs|
+      depths << ActiveRecord::Base.connection.open_transactions if name == "box.status_changed"
+      original.call(name, *args, **kwargs)
+    end
+
+    described_class.new.call(box:, actor:)
+
+    expect(depths).to eq([1])
+  end
 end

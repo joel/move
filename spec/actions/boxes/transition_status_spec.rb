@@ -182,4 +182,21 @@ RSpec.describe Boxes::TransitionStatus do
       expect(box.reload.status).to eq("unpacking")
     end
   end
+
+  # #1031: a caller that wraps the transition in its own transaction must not
+  # see box.status_changed go out for a transition that then rolls back.
+  it "emits no box.status_changed when an enclosing transaction rolls back (#1031)" do
+    box = create(:box, :with_room, move:, status: "packing")
+    allow(Rails.event).to receive(:notify)
+
+    ActiveRecord::Base.transaction do
+      transition(box, "sealed")
+      raise ActiveRecord::Rollback
+    end
+
+    aggregate_failures do
+      expect(box.reload.status).to eq("packing")
+      expect(Rails.event).not_to have_received(:notify).with("box.status_changed", anything)
+    end
+  end
 end

@@ -220,4 +220,23 @@ RSpec.describe FindLists::MarkFound do
 
     expect(depths).to eq([1])
   end
+
+  # #1031: the auto-open calls TransitionStatus inside the box lock, so
+  # box.status_changed must wait for that transaction to commit (depth 1 =
+  # only the fixture wrapper open; inside the box lock it is depth 2).
+  it "emits the auto-open box.status_changed only after the box-locked open commits (#1031)" do
+    box = create(:box, move:, status: "sealed")
+    item = create(:item, move:, box:, name: "Face Cream")
+    create(:item, move:, box:, name: "Towels")
+    create(:find_list_entry, move:, user:, item:)
+    depths = [] #: Array[Integer]
+    allow(Rails.event).to receive(:notify).and_wrap_original do |original, name, *args, **kwargs|
+      depths << ActiveRecord::Base.connection.open_transactions if name == "box.status_changed"
+      original.call(name, *args, **kwargs)
+    end
+
+    described_class.new.call(move:, user:, item:)
+
+    expect(depths).to eq([1])
+  end
 end
