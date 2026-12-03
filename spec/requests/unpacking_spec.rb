@@ -602,6 +602,19 @@ RSpec.describe "Unpacking" do
       Nokogiri::HTML(html).css("[id]").pluck("id").grep(/\Abox_item_.+_card\z/)
     end
 
+    # The ItemCard ids the last response's standalone-region update stream carries.
+    def streamed_standalone_ids
+      item_card_ids(Nokogiri::HTML5.fragment(response.body)
+        .at_css(%(turbo-stream[action="update"][target="#{Components::Boxes::ContentsGrid::STANDALONE_ID}"]))
+        .at_css("template").inner_html)
+    end
+
+    # The ItemCard ids a full box detail render puts in the standalone region.
+    def rendered_standalone_ids(box)
+      get move_box_path(move, box)
+      item_card_ids(response.parsed_body.at_css("##{Components::Boxes::ContentsGrid::STANDALONE_ID}").to_html)
+    end
+
     def move_photo_after_first_call(action_class, photo, destination)
       moved = false
       allow(action_class).to receive(:new).and_wrap_original do |original|
@@ -711,6 +724,25 @@ RSpec.describe "Unpacking" do
 
       expect(streamed).to eq([vase, plates, lamp].map { |item| Components::Boxes::ItemCard.dom_id(item) })
       expect(streamed).to eq(rendered)
+    end
+
+    it "orders left-behind cards that share a created_at like a full grid render (#1039)" do
+      box = create(:box, :with_room, move:, status: "unpacking")
+      destination = create(:box, :with_room, move:, status: "unpacking")
+      photo = create(:media, move:, box:)
+      batch_time = 2.hours.ago.change(usec: 0)
+      plates = create(:item, :confirmed, move:, box:, source_media: photo, name: "Plates",
+                                         created_at: batch_time)
+      manual = %w[Lamp Vase Rug].map do |name|
+        create(:item, :manual, move:, box:, name:, created_at: batch_time)
+      end
+      move_photo_after_first_call(Items::Unpack, photo, destination)
+
+      patch move_box_unpacking_remove_path(move, box, plates, params: { origin: "box" }), as: :turbo_stream
+      streamed = streamed_standalone_ids
+
+      expected = [plates, *manual].sort_by(&:id).reverse.map { |item| Components::Boxes::ItemCard.dom_id(item) }
+      expect([streamed, rendered_standalone_ids(box)]).to eq([expected, expected])
     end
 
     it "redirects a refused photo unpack whose concurrent move completed the box (Codex #886 R2)" do

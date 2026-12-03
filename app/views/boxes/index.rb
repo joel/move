@@ -252,7 +252,9 @@ module Views
           ) do
             render Components::Ui::Button.new(
               label: I18n.t("boxes.filters.clear"),
-              href: move_boxes_path(@move),
+              # Clears both filters but keeps the non-default sort, like the
+              # chip row's clear actions (UX rule 4, #1044).
+              href: boxes_path_with(room_id: nil, status: nil),
               variant: :ghost
             )
           end
