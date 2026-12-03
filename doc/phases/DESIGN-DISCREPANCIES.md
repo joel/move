@@ -456,6 +456,13 @@ E1 (`ea5a8a69…` + mobile) and the four E2 state screens were implemented in D9
 - **Risk:** Cosmetic only.
 - **Remediation:** Optional Stitch B1 backfill next time the screen is regenerated. **Status: ⚠️ decided.**
 
+## ⚠️ §A2-STATUS — Boxes home status filter row (#1008) — no slot in Stitch
+
+- **Observation:** The Stitch A2 screen (`Boxes Home (Dark) - Refined Palette`, `screens/bda13a39…`) has exactly one horizontal chip row under the title (All Boxes / rooms). It has no slot for a second filter, so the `?status=` filter added by #1008 has no design.
+- **Decision:** No new layout. The status filter is a second chip row stacked directly under the room row, built the same way (same `flex gap-3 overflow-x-auto` row, `Ui::Chip` inside a link, solid fill when selected). Status chips use the neutral `:category` tint, because sage is reserved for rooms (brand usage law); selected chips fill solid like the room row. Order follows UX rule 2 ("still to unpack" first: Sealed, In transit, Unpacking, then Packing, Unpacked), each chip shows its count, and only statuses with boxes in the current room get a chip (UX rule 3). "Any status" clears it.
+- **Risk:** Cosmetic only.
+- **Remediation:** Optional Stitch A2 backfill with a status row next time the screen is regenerated. **Status: ⚠️ decided.**
+
 ---
 
 ## Resolution tracker

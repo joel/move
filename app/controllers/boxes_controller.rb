@@ -7,6 +7,7 @@
 class BoxesController < MoveScopedController
   include FindListPinnable
   include BoxGridItems
+  include BoxListFilters
 
   before_action :set_box,
                 only: %i[show jump edit update transition set_fragile seal description_suggestion
@@ -27,7 +28,9 @@ class BoxesController < MoveScopedController
     # room_id is treated as a cleared filter, never a stray query.
     selected_room = filter_room
     visible = authorized_scope(@move.boxes)
-    scope = selected_room ? visible.where(room: selected_room) : visible
+    in_room = selected_room ? visible.where(room: selected_room) : visible
+    # Status chip counts (#1008) cover the room-filtered boxes, one grouped query.
+    scope = filter_status ? in_room.where(status: filter_status) : in_room
 
     render Views::Boxes::Index.new(
       move: @move,
@@ -36,6 +39,7 @@ class BoxesController < MoveScopedController
       rooms: @move.rooms.holding_boxes(visible, keep: selected_room),
       summary: move_summary,
       selected_room_id: selected_room&.id,
+      status_counts: in_room.group(:status).count, selected_status: filter_status,
       item_counts: @move.items.in_box.group(:box_id).count,
       unpack_counts: @move.items.where(box: scope.where(status: "unpacking")).unpack_counts_by_box,
       editable: editable_move?,
@@ -452,30 +456,10 @@ class BoxesController < MoveScopedController
     end
   end
 
-  # The `?room_id=` filter resolved through the Move's own rooms, so an unknown,
-  # malformed or foreign id is a cleared filter, never a stray query. Shared by
-  # index, new and create (#923). Memoised, including a nil result.
-
-  #: () -> untyped
-  def filter_room
-    return @filter_room if defined?(@filter_room)
-
-    @filter_room = (@move.rooms.find_by(id: params[:room_id]) if params[:room_id].present?)
-  end
-
   #: (untyped box) -> untyped
   def new_box_view(box)
     Views::Boxes::New.new(move: @move, box: box, rooms: @move.rooms.order(:name),
                           dimension_presets: @move.boxes.dimension_presets, filter_room_id: filter_room&.id)
-  end
-
-  # Permitted `?sort=` key for the Boxes list; defaults to "recent" (newest
-  # first) so a freshly added box lands at the top (#336). Unknown values fall
-  # back to the default rather than raising or reaching `order` directly.
-
-  #: () -> String
-  def sort_key
-    @sort_key ||= Box::SORTS.key?(params[:sort]) ? params[:sort] : Box::DEFAULT_SORT
   end
 
   # Move-wide progress, independent of any room filter. Item / pending-review

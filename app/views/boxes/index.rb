@@ -8,26 +8,34 @@ module Views
     class Index < Views::Base
       include Phlex::Rails::Helpers::FormWith
 
+      # Status chip order (#1008, UX rule 2): what is still to unpack leads —
+      # the question at the new home — then packing, with finished boxes last.
+      STATUS_ORDER = %w[sealed in_transit unpacking packing unpacked].freeze
+
       # @rbs move: untyped
       # @rbs boxes: untyped
       # @rbs rooms: untyped
       # @rbs summary: untyped
       # @rbs sort_key: untyped
       # @rbs selected_room_id: untyped
+      # @rbs status_counts: Hash[String, Integer]
+      # @rbs selected_status: String?
       # @rbs item_counts: untyped
       # @rbs unpack_counts: untyped
       # @rbs editable: untyped
       # @rbs highlight_box_id: untyped
       # @rbs return: void
       def initialize(move:, boxes:, rooms:, summary:, sort_key: Box::DEFAULT_SORT,
-                     selected_room_id: nil, item_counts: {}, unpack_counts: {},
-                     editable: false, highlight_box_id: nil)
+                     selected_room_id: nil, status_counts: {}, selected_status: nil,
+                     item_counts: {}, unpack_counts: {}, editable: false, highlight_box_id: nil)
         @move = move
         @boxes = boxes
         @rooms = rooms
         @summary = summary
         @sort_key = sort_key
         @selected_room_id = selected_room_id
+        @status_counts = status_counts
+        @selected_status = selected_status
         @item_counts = item_counts
         @unpack_counts = unpack_counts
         @editable = editable
@@ -114,10 +122,13 @@ module Views
 
       #: () -> untyped
       def controls
-        return unless @rooms.any? || @boxes.any?
+        return unless @rooms.any? || @boxes.any? || status_chips.any?
 
         div(class: "flex flex-col gap-3 sm:flex-row sm:items-center") do
-          filters if @rooms.any?
+          div(class: "flex min-w-0 flex-col gap-3") do
+            filters if @rooms.any?
+            status_filters if status_chips.any?
+          end
           div(class: "sm:ml-auto") { sort_control } if @boxes.any?
         end
       end
@@ -132,12 +143,41 @@ module Views
         end
       end
 
-      # Filter links keep the active non-default sort so switching rooms doesn't
-      # reset it — the mirror of the sort control carrying room_id (#336 review).
+      # Status chips (#1008): the room row's pattern, one chip per status that
+      # has boxes in the current room (UX rule 3) plus the selected one, so an
+      # active filter stays visible and clearable even when it matches nothing.
 
-      #: (room_id: untyped) -> String
-      def boxes_path_with(room_id:)
-        query = { room_id: room_id, sort: (@sort_key unless @sort_key == Box::DEFAULT_SORT) }
+      #: () -> untyped
+      def status_filters
+        div(class: "flex gap-3 overflow-x-auto pb-1", role: "group",
+            aria: { label: I18n.t("boxes.filters.status_label") }) do
+          chip_link(I18n.t("boxes.filters.any_status"), boxes_path_with(status: nil),
+                    @selected_status.nil?, kind: :category)
+          status_chips.each do |status, count|
+            label = I18n.t("boxes.filters.status_count", status: I18n.t("boxes.status.#{status}"),
+                                                         count: count)
+            chip_link(label, boxes_path_with(status: status), @selected_status == status,
+                      kind: :category)
+          end
+        end
+      end
+
+      #: () -> Array[[String, Integer]]
+      def status_chips
+        @status_chips ||= STATUS_ORDER.filter_map do |status|
+          count = @status_counts.fetch(status, 0)
+          [status, count] if count.positive? || status == @selected_status
+        end
+      end
+
+      # Filter links keep the other active filter and the non-default sort, so
+      # switching rooms or statuses resets neither — the mirror of the sort
+      # control carrying them as hidden fields (#336 review, #1008).
+
+      #: (?room_id: untyped, ?status: String?) -> String
+      def boxes_path_with(room_id: @selected_room_id, status: @selected_status)
+        query = { room_id: room_id, status: status,
+                  sort: (@sort_key unless @sort_key == Box::DEFAULT_SORT) }
         move_boxes_path(@move, query.compact)
       end
 
@@ -150,6 +190,7 @@ module Views
         form_with(url: move_boxes_path(@move), method: :get,
                   data: { controller: "auto-submit" }) do
           input(type: "hidden", name: "room_id", value: @selected_room_id) if @selected_room_id
+          input(type: "hidden", name: "status", value: @selected_status) if @selected_status
           label(class: "flex items-center gap-2 text-label-caps uppercase text-muted") do
             span { I18n.t("boxes.index.sort.label") }
             select(
@@ -170,10 +211,14 @@ module Views
         end
       end
 
-      #: (untyped label, untyped href, untyped selected) -> untyped
-      def chip_link(label, href, selected)
-        a(href: href, class: "flex-shrink-0") do
-          render Components::Ui::Chip.new(label: label, kind: :room, selected: selected)
+      # aria-current marks the active chip for assistive tech (the solid fill is
+      # the visual cue). Status chips use the neutral :category tint — sage is
+      # reserved for rooms (brand usage law); selected chips fill solid alike.
+
+      #: (untyped label, untyped href, untyped selected, ?kind: Symbol) -> untyped
+      def chip_link(label, href, selected, kind: :room)
+        a(href: href, class: "flex-shrink-0", aria: { current: ("true" if selected) }) do
+          render Components::Ui::Chip.new(label: label, kind: kind, selected: selected)
         end
       end
 
@@ -198,7 +243,7 @@ module Views
 
       #: () -> untyped
       def empty_state
-        if @selected_room_id
+        if @selected_room_id || @selected_status
           render Components::Ui::EmptyState.new(
             title: I18n.t("boxes.empty.filtered_title"),
             description: I18n.t("boxes.empty.filtered_description")
