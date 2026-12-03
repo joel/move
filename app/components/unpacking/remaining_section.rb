@@ -20,9 +20,10 @@ module Components
 
       #: () -> void
       def view_template
-        # tabindex -1: the refocus controller's last-resort focus host when the
-        # list empties into the all-clear state (#1030) — never a tab stop.
-        section(id: ID, class: "flex flex-col gap-stack-gap", tabindex: "-1") do
+        # No focus host for the all-clear state: unpacking the last row
+        # completes the box and redirects, so it is never streamed in place
+        # after a tap (#1040).
+        section(id: ID, class: "flex flex-col gap-stack-gap") do
           h2(class: "text-headline-md text-text-warm") { I18n.t("unpacking.remaining_title") }
           if @remaining.any?
             @remaining.each do |item|
