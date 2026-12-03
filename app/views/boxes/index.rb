@@ -118,14 +118,16 @@ module Views
       # only the rooms holding boxes plus the selected one (#914), so filters show
       # even on an empty filtered result and the user can always switch rooms; the
       # sort control only when there are boxes to sort.
-      # `ml-auto` right-aligns the sort without a spacer element.
+      # `ml-auto` right-aligns the sort without a spacer element. The chip rows
+      # use `contain-inline-size` so a long row scrolls in place instead of
+      # widening the whole page (its chips no longer set the page's min width).
 
       #: () -> untyped
       def controls
         return unless @rooms.any? || @boxes.any? || status_chips.any?
 
         div(class: "flex flex-col gap-3 sm:flex-row sm:items-center") do
-          div(class: "flex min-w-0 flex-col gap-3") do
+          div(class: "flex min-w-0 flex-1 flex-col gap-3") do
             filters if @rooms.any?
             status_filters if status_chips.any?
           end
@@ -135,7 +137,7 @@ module Views
 
       #: () -> untyped
       def filters
-        div(class: "flex gap-3 overflow-x-auto pb-1") do
+        div(class: "flex gap-3 overflow-x-auto pb-1 contain-inline-size") do
           chip_link(I18n.t("boxes.filters.all"), boxes_path_with(room_id: nil), @selected_room_id.nil?)
           @rooms.each do |room|
             chip_link(room.name, boxes_path_with(room_id: room.id), @selected_room_id == room.id)
@@ -149,7 +151,7 @@ module Views
 
       #: () -> untyped
       def status_filters
-        div(class: "flex gap-3 overflow-x-auto pb-1", role: "group",
+        div(class: "flex gap-3 overflow-x-auto pb-1 contain-inline-size", role: "group",
             aria: { label: I18n.t("boxes.filters.status_label") }) do
           chip_link(I18n.t("boxes.filters.any_status"), boxes_path_with(status: nil),
                     @selected_status.nil?, kind: :category)
