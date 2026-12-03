@@ -129,6 +129,22 @@ RSpec.describe "Boxes home — status filter (#1008)" do
     end
   end
 
+  # Faceting goes both ways (Codex on #1042): a room with no box of the active
+  # status gets no chip, but the selected room stays so it can be cleared.
+  it "shows room chips only for rooms holding boxes of the active status" do
+    kitchen = create(:room, move:, name: "Kitchen")
+    garage = create(:room, move:, name: "Garage")
+    attic = create(:room, move:, name: "Attic")
+    create(:box, move:, room: kitchen, status: "sealed")
+    create(:box, move:, room: garage, status: "packing")
+    create(:box, move:, room: attic, status: "packing")
+
+    get move_boxes_path(move, status: "sealed", room_id: attic.id)
+
+    room_ids = response.body.scan(/room_id=([0-9a-f-]{36})/).flatten.uniq
+    expect(room_ids).to contain_exactly(kitchen.id, attic.id)
+  end
+
   it "keeps the active room and sort on the status chips" do
     kitchen = create(:room, move:, name: "Kitchen")
     create(:box, move:, room: kitchen, status: "sealed")

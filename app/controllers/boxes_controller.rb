@@ -29,14 +29,16 @@ class BoxesController < MoveScopedController
     selected_room = filter_room
     visible = authorized_scope(@move.boxes)
     in_room = selected_room ? visible.where(room: selected_room) : visible
-    # Status chip counts (#1008) cover the room-filtered boxes, one grouped query.
+    # Each facet counts within the other (#1008): status chips over the room's
+    # boxes (one grouped query), room chips over the active status's boxes.
+    in_status = filter_status ? visible.where(status: filter_status) : visible
     scope = filter_status ? in_room.where(status: filter_status) : in_room
 
     render Views::Boxes::Index.new(
       move: @move,
       boxes: scope.includes(:room).sorted_by(sort_key),
       sort_key: sort_key,
-      rooms: @move.rooms.holding_boxes(visible, keep: selected_room),
+      rooms: @move.rooms.holding_boxes(in_status, keep: selected_room),
       summary: move_summary,
       selected_room_id: selected_room&.id,
       status_counts: in_room.group(:status).count, selected_status: filter_status,
