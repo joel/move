@@ -6,8 +6,8 @@ require "rails_helper"
 # row streams that row away (turbo_stream.remove + a section replace), so the
 # focused control is destroyed. Focus must land on a deliberate target, not
 # fall to <body> (UX rule 5):
-#   - unpack a row  → the next remaining row (previous if it was last; the
-#                     all-clear section when none remain),
+#   - unpack a row  → the next remaining row (previous if it was last;
+#                     unpacking the only one completes the box and redirects),
 #   - restore a row → that item's row in the Remaining section.
 #
 # Tenant/host setup mirrors review_pending_edits_js_spec.rb (a real Apartment
@@ -65,6 +65,15 @@ RSpec.describe "Unpacking checklist focus (JS)", :js do
     button = find("form##{row_id(item, variant)} button")
     page.execute_script("arguments[0].focus()", button)
     button.send_keys(:enter)
+  end
+
+  # Holds every fetch 600ms (past the hand-off's render window), so a second
+  # submission can start while the first is still in flight.
+  def hold_fetches
+    page.execute_script(<<~JS)
+      const fetchNow = window.fetch.bind(window)
+      window.fetch = (...args) => new Promise((resolve) => setTimeout(resolve, 600)).then(() => fetchNow(...args))
+    JS
   end
 
   before do
@@ -130,15 +139,40 @@ RSpec.describe "Unpacking checklist focus (JS)", :js do
   # starts, a form outside the surface dispatches the submit-end Turbo would.
   it "keeps the hand-off when an unrelated Turbo form finishes mid-flight" do
     lamp = seeded[:lamp]
+    hold_fetches
     page.execute_script(<<~JS)
-      const fetchNow = window.fetch.bind(window)
-      window.fetch = (...args) => new Promise((resolve) => setTimeout(resolve, 600)).then(() => fetchNow(...args))
       const outside = document.createElement("form")
       outside.id = "unrelated-form"
       document.body.appendChild(outside)
       document.addEventListener("turbo:submit-start", (event) => {
         if (event.target === outside) return
         outside.dispatchEvent(new CustomEvent("turbo:submit-end", { bubbles: true, detail: { success: true } }))
+      }, { once: true })
+    JS
+    press_row(lamp, :unpacked)
+
+    expect(page).to have_css("form##{row_id(lamp, :remaining)}")
+    expect_focus_in(row_id(lamp, :remaining))
+  end
+
+  # #1043 — submit-start wrote the hand-off before deciding to track the form,
+  # so a second, untracked form (no submitter id, no declared hand-off) starting
+  # inside the checklist mid-restore wiped it. The restore is held 600ms and, as
+  # soon as it starts, such a form inside the surface dispatches its submit-start.
+  it "keeps the hand-off when an untracked form inside the surface starts mid-flight" do
+    lamp = seeded[:lamp]
+    hold_fetches
+    page.execute_script(<<~JS)
+      const surface = document.querySelector("[data-controller~='refocus']")
+      const inside = document.createElement("form")
+      const button = document.createElement("button")
+      inside.appendChild(button)
+      surface.appendChild(inside)
+      document.addEventListener("turbo:submit-start", (event) => {
+        if (event.target === inside) return
+        inside.dispatchEvent(new CustomEvent("turbo:submit-start", {
+          bubbles: true, detail: { formSubmission: { submitter: button } }
+        }))
       }, { once: true })
     JS
     press_row(lamp, :unpacked)
