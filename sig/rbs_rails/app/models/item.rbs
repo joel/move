@@ -842,6 +842,7 @@ class ::Item < ::ApplicationRecord
   def self.in_box: () -> ::Item::ActiveRecord_Relation
   def self.removed: () -> ::Item::ActiveRecord_Relation
   def self.unreviewed: () -> ::Item::ActiveRecord_Relation
+  def self.unreviewed_outside: (untyped media_ids) -> ::Item::ActiveRecord_Relation
   def self.ordered: () -> ::Item::ActiveRecord_Relation
   def self.searchable: () -> ::Item::ActiveRecord_Relation
   def self.confirmed_in_box: () -> ::Item::ActiveRecord_Relation
@@ -852,6 +853,8 @@ class ::Item < ::ApplicationRecord
     def removed: () -> ::Item::ActiveRecord_Relation
 
     def unreviewed: () -> ::Item::ActiveRecord_Relation
+
+    def unreviewed_outside: (untyped media_ids) -> ::Item::ActiveRecord_Relation
 
     def ordered: () -> ::Item::ActiveRecord_Relation
 

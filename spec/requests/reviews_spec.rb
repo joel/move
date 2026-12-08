@@ -37,6 +37,38 @@ RSpec.describe "Per-photo review" do
       expect(response).to redirect_to(move_box_review_photo_path(move, box, pending_photo))
     end
 
+    # #375 — the badge counts an unreviewed item no photo of this box backs.
+    context "with a pending item the photo walk can't reach" do
+      before { create(:item, move:, box:, source_media: media, name: "Sofa", review_state: "confirmed") }
+
+      it "sends a photo-less pending item to its detail page to resolve" do
+        loose = create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
+
+        get move_box_review_path(move, box)
+
+        expect(response).to redirect_to(move_item_path(move, loose))
+        expect(flash[:alert]).to eq(I18n.t("reviews.flash.loose_item"))
+      end
+
+      it "sends an item moved in from another box (foreign source photo) the same way" do
+        foreign = create(:media, move:, box: create(:box, move:))
+        loose = create(:item, move:, box:, source_media: foreign, name: "Lamp", review_state: "pending_review")
+
+        get move_box_review_path(move, box)
+
+        expect(response).to redirect_to(move_item_path(move, loose))
+      end
+
+      it "still walks own-photo pending items first" do
+        create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
+        detected(name: "Mug")
+
+        get move_box_review_path(move, box)
+
+        expect(response).to redirect_to(move_box_review_photo_path(move, box, media))
+      end
+    end
+
     it "redirects back to the box when there is nothing to review" do
       get move_box_review_path(move, box)
 

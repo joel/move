@@ -6,6 +6,8 @@ module Views
     # never cropped) on the left; the edit form plus Move and Remove/Restore
     # controls on the right. Review and presence are shown as independent axes.
     class Show < Views::Base
+      include Phlex::Rails::Helpers::ButtonTo
+
       #: (move: untyped, item: untyped, boxes: untyped, ?editable: untyped, ?photo_siblings: untyped, ?find_list_pinned: bool, ?origin: untyped) -> void
       def initialize(move:, item:, boxes:, editable: false, photo_siblings: 0, find_list_pinned: false,
                      origin: {})
@@ -159,9 +161,28 @@ module Views
         render Components::ItemForm.new(
           models: [@move, @item], item: @item, autosave: true, url: move_item_path(@move, @item, **@origin)
         )
+        confirm_control
         render Components::Items::PresenceControls.new(
           move: @move, item: @item, boxes: @boxes, editable: @editable, origin: @origin
         )
+      end
+
+      # Confirm a pending in-box item as is (#375). The autosaving name field
+      # only confirms on a change, and an item no box photo backs can't be
+      # confirmed from the review walk, so this is its "looks right" action.
+      # It submits the current name through items#update, the same
+      # authoritative edit (Items::Update) a rename makes. Full-page (no Turbo)
+      # so the redirect re-renders the badge and drops this button.
+
+      #: () -> untyped
+      def confirm_control
+        return if @item.removed? || %w[pending_review needs_correction].exclude?(@item.review_state)
+
+        button_to(
+          move_item_path(@move, @item, **@origin), method: :patch, params: { "item[name]" => @item.name },
+                                                   form: { class: "mt-4", data: { turbo: false } },
+                                                   class: Components::Ui::Button.classes(variant: :secondary)
+        ) { I18n.t("items.show.confirm") }
       end
 
       # Read-only detail for viewers / archived Moves: the item name, rendered as

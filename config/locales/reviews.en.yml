@@ -76,6 +76,7 @@ en:
       conflict_keep_both: "Keep both"
     flash:
       nothing: "Nothing to review in this box yet."
+      loose_item: "This item isn’t on any of this box’s photos, so review it here: confirm it or correct its name."
       photo_marked: "Photo marked as reviewed."
       mark_failed: "Could not mark this photo as reviewed. Try again."
       item_added: "Added “%{name}”."

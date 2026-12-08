@@ -284,6 +284,33 @@ RSpec.describe "Items" do
     end
   end
 
+  describe "Confirm item (#375)" do
+    let(:confirm) { I18n.t("items.show.confirm") }
+
+    it "offers Confirm on a pending item and confirms it as is" do
+      item = create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
+
+      get move_item_path(move, item)
+      expect(response.body).to include(confirm)
+
+      patch move_item_path(move, item), params: { item: { name: "Cable" } }
+
+      expect(item.reload).to have_attributes(name: "Cable", review_state: "confirmed")
+      follow_redirect!
+      expect(response.body).not_to include(confirm)
+    end
+
+    it "does not offer Confirm on a reviewed or unpacked item" do
+      reviewed = create(:item, move:, box:, review_state: "confirmed")
+      removed = create(:item, move:, box:, review_state: "pending_review", presence_state: "removed")
+
+      [reviewed, removed].each do |item|
+        get move_item_path(move, item)
+        expect(response.body).not_to include(confirm)
+      end
+    end
+  end
+
   describe "PATCH /moves/:move_id/items/:id (Turbo auto-save)" do
     it "swaps the save-status badge with a Saved confirmation" do
       item = create(:item, :manual, move:, box:, name: "Old")

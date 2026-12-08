@@ -36,13 +36,18 @@ class ReviewsController < MoveScopedController
 
   # GET /moves/:move_id/boxes/:box_id/review
   # Enter at the first photo that still has *unreviewed* items (resuming a
-  # partially-reviewed box must not land on an already-confirmed photo); fall
-  # back to the first photo, then to the box when there's nothing at all.
+  # partially-reviewed box must not land on an already-confirmed photo). With
+  # nothing pending on the photos, a pending item the walk can't reach (#375 —
+  # photo-less, or moved in from another box) goes to its detail page to be
+  # confirmed, edited or removed. Then the first photo, then the box.
 
   #: () -> untyped
   def index
-    media = first_unreviewed_media || review_media.first
-    return redirect_to(move_box_path(@move, @box), notice: t("reviews.flash.nothing")) unless media
+    media = first_unreviewed_media
+    loose = media ? nil : @box.items.unreviewed_outside(review_media.map(&:id)).ordered.first
+    return redirect_to(move_item_path(@move, loose), alert: t("reviews.flash.loose_item")) if loose
+
+    return redirect_to(move_box_path(@move, @box), notice: t("reviews.flash.nothing")) unless media ||= review_media.first
 
     redirect_to move_box_review_photo_path(@move, @box, media)
   end

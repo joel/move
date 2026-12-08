@@ -23,6 +23,8 @@ en:
       back_to_results: "Back to results"
       back_to_find_list: "Back to find list"
       save: "Save Changes"
+      # #375 — confirm a pending item as is, without renaming it.
+      confirm: "Confirm item"
       saved: "Saved"
       save_failed: "Couldn’t save"
       move: "Move"
