@@ -28,18 +28,43 @@ module LabelPrintRuns
       ActiveRecord::LockWaitTimeout, ActiveRecord::QueryCanceled
     ].freeze
 
-    retry_on(*RETRYABLE_ERRORS, wait: :polynomially_longer, attempts: 5)
+    # Once the retries run out (#1012), the job still deletes the attachment
+    # rows, without purging. That leaves the blobs unattached, so the daily
+    # PurgeAbandonedUploadsJob sweep reclaims them instead of them staying in
+    # storage for ever. Errors outside RETRYABLE_ERRORS never reach this block:
+    # they propagate as before.
+    retry_on(*RETRYABLE_ERRORS, wait: :polynomially_longer, attempts: 5) do |job, error|
+      job.release_documents(error)
+    end
 
     #: (String run_id) -> void
     def perform(run_id)
-      attachments = ActiveStorage::Attachment.where(
-        record_type: "LabelPrintRun", record_id: run_id, name: "document"
-      )
+      attachments = documents(run_id)
       blobs = ActiveStorage::Blob.where(id: attachments.select(:blob_id)).to_a
       return if blobs.empty?
 
       attachments.delete_all
       blobs.each { |blob| purge_best_effort(blob, "label_print") }
+    end
+
+    # The retries-exhausted fallback: report the failure, then make one last
+    # attempt to detach the documents. A database that is still unavailable
+    # is reported too, never raised: the job has given up either way.
+
+    #: (Exception error) -> void
+    def release_documents(error)
+      run_id = arguments.first
+      Rails.error.report(error, handled: true, context: { label_print_run_id: run_id })
+      documents(run_id).delete_all
+    rescue *RETRYABLE_ERRORS => e
+      Rails.error.report(e, handled: true, context: { label_print_run_id: run_id })
+    end
+
+    private
+
+    #: (String run_id) -> untyped
+    def documents(run_id)
+      ActiveStorage::Attachment.where(record_type: "LabelPrintRun", record_id: run_id, name: "document")
     end
   end
 end
