@@ -43,6 +43,9 @@ permissions: {}
 env:
   AUTOFIX_BOT_NAME: "move-autofix[bot]"
   AUTOFIX_BOT_ID: "300478077"
+  # The rolling window (seconds) shared by the steward's merge budget and the
+  # post-merge verify job, so the two always count the same merges.
+  AUTOFIX_WINDOW_SECONDS: "86400"
 
 # One pipeline cycle at a time; never interrupt an in-flight cycle (a steward
 # mid-merge must not be cancelled).
@@ -888,7 +891,7 @@ jobs:
           # --- Gate: merge budget -------------------------------------------
           merged_24h=$(gh pr list --repo "$GITHUB_REPOSITORY" --label autofix \
             --state merged --limit 50 --json mergedAt \
-            --jq '[.[] | select(.mergedAt != null) | select((now - (.mergedAt | fromdateiso8601)) < 86400)] | length')
+            --jq '[.[] | select(.mergedAt != null) | select((now - (.mergedAt | fromdateiso8601)) < ($ENV.AUTOFIX_WINDOW_SECONDS | tonumber))] | length')
           echo "merged_24h=$merged_24h" >> "$GITHUB_OUTPUT"
           if [ "$merged_24h" -ge "$MERGE_BUDGET_24H" ]; then
             audit "budget exhausted: $merged_24h automated merges in 24h (max $MERGE_BUDGET_24H)"; exit 0
@@ -1098,7 +1101,7 @@ jobs:
           merged=$(gh pr list --repo "$GITHUB_REPOSITORY" --label autofix \
             --state merged --limit 20 --json number,mergedAt,mergeCommit,labels \
             --jq '[.[] | select(.mergedAt != null)
-                       | select((now - (.mergedAt | fromdateiso8601)) < 86400)
+                       | select((now - (.mergedAt | fromdateiso8601)) < ($ENV.AUTOFIX_WINDOW_SECONDS | tonumber))
                        | {number, mergedAt, merge_sha: (.mergeCommit.oid // ""),
                           short_id: ([.labels[].name | select(startswith("sentry:"))][0] // "" | ltrimstr("sentry:"))}
                        | select(.short_id != "")]')
