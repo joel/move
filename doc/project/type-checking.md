@@ -122,11 +122,15 @@ Full method-type comment on its own line directly above the `def`:
 
 House rules (`spec/architecture` of the type system, so to speak):
 
-1. **Domain objects are `untyped`.** A type name that doesn't resolve in the
-   RBS environment aborts Steep at signature-load time regardless of severity
-   config — and models have no signatures. Real types only for unambiguous
-   scalars (`String`, `Symbol`, `Integer`, `bool`, `String?`,
-   `Hash[Symbol, untyped]`, …).
+1. **Domain objects in params: real model types where the pack has been
+   tightened (#527), `untyped` elsewhere.** Since #521 the models resolve
+   from the schema-derived sigs in `sig/rbs_rails/`, so `move: Move`,
+   `run: LabelPrintRun`, `LabelPrintRun::ActiveRecord_Relation` and
+   `ActiveSupport::TimeWithZone` all load. `packs/labels` is the first
+   tightened pack, and new code there must stay typed. Nilability must be
+   honest (`Integer?` for a param a caller can pass `nil`). Result **payload
+   generics stay `untyped`** for now (rule 2): params first, payloads once
+   more packs prove out. Other packs keep `untyped` until their #527 slice.
 2. **`call` returns `Dry::Monads::Result[untyped, untyped]`**; step methods
    returning only `Success(x)` use `Dry::Monads::Success[untyped]`
    (`[nil]` for a bare `Success()`).
@@ -238,8 +242,9 @@ annotation was written).
   metaprogramming Steep can't model. Each step method's declared contract is
   checked; the hand-off between steps is not. Don't oversell this: "each
   rail's shape is checked, the coupling between rails is not."
-- **Cross-model mix-ups** (passing a Box where a Move is expected) — domain
-  types are `untyped` until models get signatures.
+- **Cross-model mix-ups** (passing a Box where a Move is expected) — caught
+  only in packs tightened by #527 (`packs/labels` so far); elsewhere domain
+  types stay `untyped` until their pack is tightened.
 
 ## Growth roadmap (documented triggers, not speculation)
 

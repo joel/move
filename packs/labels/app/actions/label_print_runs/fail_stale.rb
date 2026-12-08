@@ -27,23 +27,25 @@ module LabelPrintRuns
 
     # Returns the ids of the runs it failed.
 
-    #: (?now: untyped) -> Dry::Monads::Success[Array[untyped]]
+    #: (?now: ActiveSupport::TimeWithZone) -> Dry::Monads::Success[Array[String]]
     def call(now: Time.current)
-      cutoff = now - STALE_AFTER
+      # Steep reads TimeWithZone#- (Duration) as Float through the community
+      # sigs; the result is a TimeWithZone at runtime.
+      cutoff = now - STALE_AFTER #: ActiveSupport::TimeWithZone
       failed = stale(cutoff).pluck(:id).reject { |id| job_pending?(id) }.select { |id| failed?(id, cutoff, now) }
       Success(failed)
     end
 
     private
 
-    #: (untyped cutoff) -> untyped
+    #: (ActiveSupport::TimeWithZone cutoff) -> LabelPrintRun::ActiveRecord_Relation
     def stale(cutoff)
       LabelPrintRun.where(status: LabelPrintRun::ACTIVE, updated_at: ...cutoff)
     end
 
     # True when the run was failed (and the failed state pushed to its page).
 
-    #: (untyped id, untyped cutoff, untyped now) -> bool
+    #: (String id, ActiveSupport::TimeWithZone cutoff, ActiveSupport::TimeWithZone now) -> bool
     def failed?(id, cutoff, now)
       updated = stale(cutoff).where(id:)
                              .update_all(status: "failed", finished_at: now, updated_at: now) # rubocop:disable Rails/SkipsModelValidations
@@ -63,7 +65,7 @@ module LabelPrintRuns
     # queue database can't be read the answer is unknown: the run is left
     # alone and the next sweep tries again.
 
-    #: (untyped id) -> bool
+    #: (String id) -> bool
     def job_pending?(id)
       return false unless GenerateJob.queue_adapter_name == "solid_queue"
 
