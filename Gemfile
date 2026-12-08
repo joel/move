@@ -125,7 +125,7 @@ group :development do
   # schema-derived model signatures (sig/rbs_rails/, freshness-checked in CI).
   gem "rbs", "~> 4.2", require: false
   gem "rbs_rails", "~> 0.13", require: false
-  gem "steep", "~> 2.0", require: false
+  gem "steep", "~> 2.1", require: false
 
   # Add speed badges [https://github.com/MiniProfiler/rack-mini-profiler]
   # gem "rack-mini-profiler"
@@ -170,7 +170,7 @@ gem "action_policy"
 
 # Business logic lives in app/actions (not models), composed with Dry::Monads
 # result/do notation. See app/actions/AGENTS.md.
-gem "dry-monads", "~> 1.10"
+gem "dry-monads", "~> 1.11"
 
 # Multi-tenancy via PostgreSQL schema-per-tenant (do not hand-roll tenancy).
 # https://github.com/rails-on-services/apartment
