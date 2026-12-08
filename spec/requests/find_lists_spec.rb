@@ -35,6 +35,53 @@ RSpec.describe "FindLists" do
       end
     end
 
+    describe "sort (#849)" do
+      before do
+        create(:find_list_entry, move:, user:, created_at: 2.days.ago,
+                                 item: create(:item, move:, box: create(:box, move:, number: "3"), name: "Older"))
+        create(:find_list_entry, move:, user:, created_at: 1.day.ago,
+                                 item: create(:item, move:, box: create(:box, move:, number: "9"), name: "Newer"))
+      end
+
+      # The list holds one select, so the one selected option is the active sort.
+      def selected_sort = response.body[/<option value="(\w+)" selected>/, 1]
+
+      it "shows the active order, defaulting to box order" do
+        get move_find_list_path(move)
+
+        expect(selected_sort).to eq("box")
+        expect(response.body).to include(I18n.t("find_lists.show.sort.room"), I18n.t("find_lists.show.sort.recent"))
+        expect(response.body.index("Older")).to be < response.body.index("Newer")
+      end
+
+      it "orders by the chosen sort and remembers it on the next visit" do
+        get move_find_list_path(move, sort: "recent")
+        expect(response.body.index("Newer")).to be < response.body.index("Older")
+
+        get move_find_list_path(move)
+
+        expect(selected_sort).to eq("recent")
+        expect(response.body.index("Newer")).to be < response.body.index("Older")
+      end
+
+      it "keeps the remembered order when a stream re-renders the list" do
+        get move_find_list_path(move, sort: "recent")
+        older = move.items.find_by!(name: "Older")
+
+        delete move_find_list_unpin_path(move, older), as: :turbo_stream
+
+        expect(response.body).to include(%(id="#{Components::FindLists::List::SORT_ID}"))
+        expect(selected_sort).to eq("recent")
+      end
+
+      it "ignores an unknown sort and keeps the remembered one" do
+        get move_find_list_path(move, sort: "room")
+        get move_find_list_path(move, sort: "bogus")
+
+        expect(selected_sort).to eq("room")
+      end
+    end
+
     it "omits the clear button when nothing is found and shows the empty state with no entries" do
       box = create(:box, move:)
       create(:find_list_entry, move:, user:, item: create(:item, move:, box:, name: "Lamp"))

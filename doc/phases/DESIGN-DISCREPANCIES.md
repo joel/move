@@ -374,6 +374,14 @@ A per-user picking list pinned from search results and rolled up by box
   locator vocabulary and link to the B1 in-place unpacking checklist
   (§B1-UNPACK).
 - The #726 Stitch push-back scope now includes this screen. **Status: ⚠️ decided.**
+- **Sort control (#849)** — still no Stitch screen, so the control reuses the
+  Boxes home's designed sort select (pill `<select>` with a `label-caps`
+  "Sort" label, auto-submitting GET) in the list's summary bar, right of
+  "Clear found". Orders: **Box order** (default, the by-number sweep),
+  **Room** (boxes room by room, roomless last) and **Recently added** (boxes
+  holding the newest pins first). Rows stay grouped by box in every order. The
+  last choice is remembered in the session (UX rule 4). Add the control to the
+  #848 push-back. **Status: ⚠️ decided** (PM default).
 
 ---
 
