@@ -79,9 +79,12 @@ module SelfHealing
       ].compact
     end
 
+    # Memoized like gate_failures: verdict and weighted_score both read it, and
+    # each component re-reads the input.
+
     #: () -> Hash[Symbol, Numeric]
     def components
-      {
+      @components ||= {
         agent: agent_confidence,
         size: size_score,
         spec_quality: spec_quality_score,
