@@ -394,10 +394,20 @@ export default class extends Controller {
       this.resumeOnVisible = true
       return this.#setState("idle")
     }
-    if (this.retried) return this.#setState("unavailable")
+    if (this.retried) return this.#giveUp()
     this.retried = true
     this.#setState("idle")
     this.start()
+  }
+
+  // No retry is coming, so the start() this death made stale never hands focus
+  // over: a settle that deferred focus to it (#focusAfterSettle) would leave
+  // the keyboard user on the body. Hand it to the retry control here (#997).
+  #giveUp() {
+    this.#setState("unavailable")
+    if (!this.focusOnStarted) return
+    this.focusOnStarted = false
+    if (this.#focusLeftWithStart()) this.#focusStart()
   }
 
   // Release the camera while the page is hidden (battery; a backgrounded track

@@ -57,6 +57,9 @@ RSpec.describe "Review retake viewfinder (JS)", :js do
   def focused_target = page.evaluate_script("document.activeElement?.dataset.cameraCaptureTarget")
   def focused_text = page.evaluate_script("document.activeElement?.textContent").to_s
   def focused_name = page.evaluate_script("document.activeElement?.name")
+  # The focused element's text only when it is a button: the body's text also
+  # contains the start label, so focused_text alone cannot tell a drop to <body>.
+  def focused_button = page.evaluate_script("document.activeElement?.closest('button')?.textContent").to_s
 
   def visit_photo
     login_as(user: user)
@@ -228,6 +231,39 @@ RSpec.describe "Review retake viewfinder (JS)", :js do
 
       expect(page).to have_css("#{shutter}:not([disabled])", visible: :visible)
       expect(focused_target).to eq("shutter")
+    end
+
+    # Kill the live camera with its re-acquire held at the prompt, and hold
+    # every later video play() until window.__releasePlay().
+    def kill_camera_holding_reacquire_and_play
+      page.execute_script(<<~JS)
+        const play = HTMLMediaElement.prototype.play
+        HTMLMediaElement.prototype.play = function () {
+          return new Promise((resolve) => { window.__releasePlay = () => resolve(play.call(this)) })
+        }
+        window.__camera.hold = true
+        window.__camera.streams[0].getVideoTracks()[0].dispatchEvent(new Event("ended"))
+      JS
+      eventually { camera("held.length") == 1 }
+    end
+
+    # #997 — the re-acquire's replacement track dies before play() resolves:
+    # no second retry comes, so the deferred handoff goes to the retry control.
+    it "hands focus to the retry control when the re-acquired camera dies before it plays" do
+      shoot_with_submission_held
+      expect(page).to have_css(pending_status, visible: :visible)
+      kill_camera_holding_reacquire_and_play
+      settle_submission
+      expect(page).to have_css(pending_status, visible: :hidden)
+
+      page.execute_script("window.__camera.release()")
+      eventually { camera("streams.length") == 2 && page.evaluate_script("typeof window.__releasePlay") == "function" }
+      page.execute_script("window.__camera.streams[1].getVideoTracks()[0].dispatchEvent(new Event('ended'))")
+
+      expect(page).to have_text(I18n.t("reviews.photo.retake_unavailable"))
+      expect(focused_button).to include(take_photo)
+      page.execute_script("window.__releasePlay()") # the stale start() tail must not move it
+      expect(focused_button).to include(take_photo)
     end
   end
 
