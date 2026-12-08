@@ -170,7 +170,7 @@ gem "action_policy"
 
 # Business logic lives in app/actions (not models), composed with Dry::Monads
 # result/do notation. See app/actions/AGENTS.md.
-gem "dry-monads", "~> 1.10"
+gem "dry-monads", "~> 1.11"
 
 # Multi-tenancy via PostgreSQL schema-per-tenant (do not hand-roll tenancy).
 # https://github.com/rails-on-services/apartment
