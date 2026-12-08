@@ -6,7 +6,8 @@ module Views
     # never cropped) on the left; the edit form plus Move and Remove/Restore
     # controls on the right. Review and presence are shown as independent axes.
     class Show < Views::Base
-      include Phlex::Rails::Helpers::ButtonTo
+      # The "Confirm item" button (#375); items#update streams remove it.
+      CONFIRM_ID = "item-confirm"
 
       #: (move: untyped, item: untyped, boxes: untyped, ?editable: untyped, ?photo_siblings: untyped, ?find_list_pinned: bool, ?origin: untyped) -> void
       def initialize(move:, item:, boxes:, editable: false, photo_siblings: 0, find_list_pinned: false,
@@ -170,19 +171,19 @@ module Views
       # Confirm a pending in-box item as is (#375). The autosaving name field
       # only confirms on a change, and an item no box photo backs can't be
       # confirmed from the review walk, so this is its "looks right" action.
-      # It submits the current name through items#update, the same
-      # authoritative edit (Items::Update) a rename makes. Full-page (no Turbo)
-      # so the redirect re-renders the badge and drops this button.
+      # It submits the autosave form itself (the `form` attribute), so it sends
+      # the live name, never a stale copy, through items#update: the same
+      # authoritative edit (Items::Update) a rename makes. Every update stream
+      # removes this button (any save confirms the item).
 
       #: () -> untyped
       def confirm_control
         return if @item.removed? || %w[pending_review needs_correction].exclude?(@item.review_state)
 
-        button_to(
-          move_item_path(@move, @item, **@origin), method: :patch, params: { "item[name]" => @item.name },
-                                                   form: { class: "mt-4", data: { turbo: false } },
-                                                   class: Components::Ui::Button.classes(variant: :secondary)
-        ) { I18n.t("items.show.confirm") }
+        div(class: "mt-4") do
+          button(type: "submit", id: CONFIRM_ID, form: Components::ItemForm::AUTOSAVE_ID,
+                 class: Components::Ui::Button.classes(variant: :secondary)) { I18n.t("items.show.confirm") }
+        end
       end
 
       # Read-only detail for viewers / archived Moves: the item name, rendered as

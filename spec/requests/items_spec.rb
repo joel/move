@@ -300,6 +300,20 @@ RSpec.describe "Items" do
       expect(response.body).not_to include(confirm)
     end
 
+    it "submits the autosave form itself, so a renamed item is confirmed under its new name" do
+      item = create(:item, move:, box:, name: "Cable", review_state: "pending_review")
+
+      get move_item_path(move, item)
+      form_id = Components::ItemForm::AUTOSAVE_ID
+      expect(response.body).to include(%(id="#{form_id}"))
+      expect(response.body).to match(/<button[^>]*id="#{Views::Items::Show::CONFIRM_ID}"[^>]*form="#{form_id}"/)
+
+      # The autosaved rename confirms and its stream drops the Confirm button.
+      patch move_item_path(move, item), params: { item: { name: "HDMI cable" } }, as: :turbo_stream
+      expect(response.body).to include(%(action="remove" target="#{Views::Items::Show::CONFIRM_ID}"))
+      expect(item.reload).to have_attributes(name: "HDMI cable", review_state: "confirmed")
+    end
+
     it "does not offer Confirm on a reviewed or unpacked item" do
       reviewed = create(:item, move:, box:, review_state: "confirmed")
       removed = create(:item, move:, box:, review_state: "pending_review", presence_state: "removed")
