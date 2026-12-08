@@ -81,13 +81,22 @@ module Components
       #: () -> untyped
       def chips
         div(class: "flex flex-wrap gap-2") do
-          @box_numbers.first(CHIP_CAP).each do |number|
+          chip_labels.first(CHIP_CAP).each do |label|
             render Components::Ui::Chip.new(
-              label: I18n.t("galleries.groups.card.box_chip", number: Box.pad_number(number)), kind: :category
+              label: I18n.t("galleries.groups.card.box_chip", number: label), kind: :category
             )
           end
           overflow_chip
         end
+      end
+
+      # @box_numbers is an ordered [[id, number], ...] list (#1011): padded
+      # "007" labels, except string-distinct numbers sharing a cast ("1"/"01")
+      # keep their raw number so two chips never read the same.
+
+      #: () -> Array[untyped]
+      def chip_labels
+        Box.distinct_padded_labels(@box_numbers).values
       end
 
       #: () -> untyped

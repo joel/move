@@ -101,12 +101,15 @@ module Clusters
     # preview query above: the chips ARE the retrieval answer, so a member
     # removed/unpacked since the recompute must not send the user to a box no
     # current member occupies (bounded staleness in the debounce window
-    # otherwise — the chips would out-list the checklist).
+    # otherwise — the chips would out-list the checklist). Each entry is an
+    # [id, number] pair (#1011) so the card can keep string-distinct numbers
+    # that share a cast ("1"/"01") distinguishable via Box.distinct_padded_labels;
+    # the id breaks that numeric tie deterministically.
 
     #: (untyped ids) -> Hash[untyped, untyped]
     def box_numbers_for(ids)
       sql = ActiveRecord::Base.sanitize_sql_array([<<~SQL.squish, { ids: ids }])
-        SELECT DISTINCT m.item_cluster_id, b.number, b.number::bigint AS sort_key
+        SELECT DISTINCT m.item_cluster_id, b.id, b.number, b.number::bigint AS sort_key
         FROM item_cluster_memberships m
         JOIN items i ON i.id = m.item_id
         JOIN boxes b ON b.id = i.box_id
@@ -114,11 +117,11 @@ module Clusters
           AND i.discarded_at IS NULL
           AND i.presence_state = 'in_box'
           AND i.review_state IN ('confirmed', 'auto_confirmed')
-        ORDER BY b.number::bigint
+        ORDER BY sort_key, b.id
       SQL
       ActiveRecord::Base.connection.select_rows(sql)
                         .group_by(&:first)
-                        .transform_values { |rows| rows.map { |row| row[1] } }
+                        .transform_values { |rows| rows.map { |row| [row[1], row[2]] } }
     end
   end
 end
