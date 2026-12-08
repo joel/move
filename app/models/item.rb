@@ -41,6 +41,12 @@ class Item < ApplicationRecord
   # false-positive) must not linger in pending counts. The ONE definition shared
   # by the box badge, the boxes-home summary, the move cards and the review queue.
   scope :unreviewed, -> { in_box.where(review_state: %w[pending_review needs_correction]) }
+  # Unreviewed items no photo in `media_ids` backs (#375): photo-less, or with
+  # a source photo outside the set (Items::Move keeps source_media_id). The
+  # per-photo review walk can't reach them.
+  scope :unreviewed_outside, lambda { |media_ids|
+    unreviewed.where(source_media_id: nil).or(unreviewed.where.not(source_media_id: media_ids))
+  }
   # id breaks created_at ties (one recognition batch shares a timestamp), so
   # every render agrees on the order (#1039).
   scope :ordered, -> { order(created_at: :asc, id: :asc) }

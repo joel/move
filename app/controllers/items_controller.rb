@@ -76,9 +76,11 @@ class ItemsController < MoveScopedController
     in Dry::Monads::Success(item)
       respond_to do |format|
         # Refresh the state chip too: the edit promotes the item to `confirmed`,
-        # so the overlaid "Auto-confirmed"/"Pending review" badge must follow live.
+        # so the overlaid "Auto-confirmed"/"Pending review" badge must follow live,
+        # and the "Confirm item" button (#375) has nothing left to confirm.
         format.turbo_stream do
-          render turbo_stream: [save_status_stream(:saved), state_badge_stream(item)]
+          render turbo_stream: [save_status_stream(:saved), state_badge_stream(item),
+                                turbo_stream.remove(Views::Items::Show::CONFIRM_ID)]
         end
         format.html { redirect_to move_item_path(@move, item, **back_origin), notice: t(".updated", name: item.name) }
       end

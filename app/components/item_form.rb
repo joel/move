@@ -9,6 +9,10 @@ module Components
   class ItemForm < Components::Base
     include Phlex::Rails::Helpers::FormWith
 
+    # The autosave form's stable id: C3's "Confirm item" button (#375) submits
+    # this form through its `form` attribute, so it always sends the live name.
+    AUTOSAVE_ID = "item-autosave-form"
+
     # @rbs models: untyped
     # @rbs item: untyped
     # @rbs submit_label: untyped
@@ -51,7 +55,7 @@ module Components
     def form_attrs
       return {} unless @autosave
 
-      { data: { controller: "auto-submit", action: "change->auto-submit#submit" } }
+      { id: AUTOSAVE_ID, data: { controller: "auto-submit", action: "change->auto-submit#submit" } }
     end
 
     #: () -> untyped
