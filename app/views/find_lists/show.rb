@@ -7,11 +7,12 @@ module Views
     # their item is unpacked. Renders inside the AppLayout shell (nav: search —
     # this surface is the search flow's companion).
     class Show < Views::Base
-      #: (move: untyped, entries: untyped, editable: untyped) -> void
-      def initialize(move:, entries:, editable:)
+      #: (move: untyped, entries: untyped, editable: untyped, ?sort_key: String) -> void
+      def initialize(move:, entries:, editable:, sort_key: FindListEntry::DEFAULT_SORT)
         @move = move
         @entries = entries
         @editable = editable
+        @sort_key = sort_key
       end
 
       #: () -> void
@@ -22,7 +23,8 @@ module Views
             title: I18n.t("find_lists.show.title"),
             subtitle: I18n.t("find_lists.show.subtitle")
           )
-          render Components::FindLists::List.new(move: @move, entries: @entries, editable: @editable)
+          render Components::FindLists::List.new(move: @move, entries: @entries, editable: @editable,
+                                                 sort_key: @sort_key)
         end
       end
     end

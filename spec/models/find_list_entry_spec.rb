@@ -27,6 +27,25 @@ RSpec.describe FindListEntry do
       expect(names).to eq(%w[Bowl Mug Lamp])
     end
 
+    context "with the #849 orders" do
+      let(:kitchen) { create(:room, move:, name: "Kitchen") }
+      let(:attic) { create(:room, move:, name: "Attic") }
+
+      before do
+        pin = ->(box, name, at) { create(:find_list_entry, move:, user:, created_at: at, item: create(:item, move:, box:, name:)) }
+        pin.call(create(:box, move:, number: "2", room: kitchen), "Mug", 3.days.ago)
+        pin.call(create(:box, move:, number: "10", room: attic), "Lamp", 1.day.ago)
+        pin.call(create(:box, move:, number: "5"), "Rope", 2.days.ago)
+      end
+
+      def names(sort) = described_class.rollup_for(move, user, sort).map { |entry| entry.item.name }
+
+      it("sorts by box number") { expect(names("box")).to eq(%w[Mug Rope Lamp]) }
+      it("sorts room by room, roomless boxes last") { expect(names("room")).to eq(%w[Lamp Mug Rope]) }
+      it("sorts the newest pins first") { expect(names("recent")).to eq(%w[Lamp Rope Mug]) }
+      it("falls back to box order for an unknown key") { expect(names("name; DROP TABLE x")).to eq(%w[Mug Rope Lamp]) }
+    end
+
     it "drops entries whose item was soft-deleted and other users' rows" do
       other_user = create(:user)
       box = create(:box, move:)

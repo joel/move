@@ -26,13 +26,27 @@ class FindListEntry < ApplicationRecord
     where(move_id: move.id, user_id: user.id).joins(item: :box)
   }
 
-  # The list-page roll-up: the live pins, ordered for the by-box sweep
-  # (boxes.number is a string — cast, per Clusters::Members), with everything
-  # the rows render preloaded.
-  scope :rollup_for, lambda { |move, user|
+  # The list's orders (#849), all in SQL. The list groups rows by box in the
+  # order the boxes first appear, so each order also decides the box order:
+  # "box" is the by-number sweep (boxes.number is a string — cast, per
+  # Clusters::Members); "room" walks the boxes room by room (boxes with no room
+  # last); "recent" puts the boxes holding the newest pins first.
+  SORTS = {
+    "box" => Arel.sql("boxes.number::bigint, items.name, find_list_entries.id"),
+    "room" => Arel.sql("rooms.name NULLS LAST, boxes.number::bigint, items.name, find_list_entries.id"),
+    "recent" => Arel.sql("find_list_entries.created_at DESC, find_list_entries.id DESC")
+  }.freeze
+  DEFAULT_SORT = "box"
+
+  # The list-page roll-up: the live pins in a permitted order (anything
+  # unknown falls back to the default, so a stray key can neither raise nor
+  # inject SQL), with everything the rows render preloaded. The rooms join is
+  # explicit and outer: a box may have no room.
+  scope :rollup_for, lambda { |move, user, sort = DEFAULT_SORT|
     live_for(move, user)
+      .joins("LEFT OUTER JOIN rooms ON rooms.id = boxes.room_id")
       .includes(item: [{ box: :room }, { source_media: { image_attachment: :blob } }])
-      .order(Arel.sql("boxes.number::bigint"), "items.name")
+      .order(SORTS.fetch(sort.to_s, SORTS[DEFAULT_SORT]))
   }
 
   # The roll-up as ONE consistent read (#873): the rows plus their total,
@@ -43,9 +57,9 @@ class FindListEntry < ApplicationRecord
   # `pinned_total`; an empty result means zero. Counted over live_for, the
   # same definition pinned_item_ids_for uses.
 
-  #: (untyped move, untyped user) -> Array[untyped]
-  def self.snapshot_for(move, user)
-    rollup_for(move, user).select("find_list_entries.*", "COUNT(*) OVER () AS pinned_total").to_a
+  #: (untyped move, untyped user, ?String sort) -> Array[untyped]
+  def self.snapshot_for(move, user, sort = DEFAULT_SORT)
+    rollup_for(move, user, sort).select("find_list_entries.*", "COUNT(*) OVER () AS pinned_total").to_a
   end
 
   # The user's pinned item ids for a Move, as a membership set — what the pin

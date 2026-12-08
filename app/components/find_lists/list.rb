@@ -13,11 +13,14 @@ module Components
 
       ID = "find-list"
 
-      #: (move: untyped, entries: untyped, editable: untyped) -> void
-      def initialize(move:, entries:, editable:)
+      SORT_ID = "find-list-sort"
+
+      #: (move: untyped, entries: untyped, editable: untyped, ?sort_key: String) -> void
+      def initialize(move:, entries:, editable:, sort_key: FindListEntry::DEFAULT_SORT)
         @move = move
         @entries = entries.to_a
         @editable = editable
+        @sort_key = sort_key
         @found = @entries.count { |entry| entry.item.removed? }
       end
 
@@ -40,11 +43,41 @@ module Components
 
       #: () -> untyped
       def summary_bar
-        div(class: "flex items-center justify-between px-2") do
+        div(class: "flex flex-wrap items-center justify-between gap-3 px-2") do
           span(class: "text-label-caps uppercase text-muted") do
             I18n.t("find_lists.show.found_count", found: @found, total: @entries.size)
           end
-          clear_found_control if @found.positive?
+          div(class: "flex flex-wrap items-center gap-3") do
+            clear_found_control if @found.positive?
+            sort_control
+          end
+        end
+      end
+
+      # The active order, visible and changeable (#849, UX rule 2) — the
+      # Boxes home's auto-submitting GET select (Phlex blocks inline on*
+      # handlers, so the `auto-submit` Stimulus controller submits). The
+      # controller remembers the choice (rule 4). Stable id so refocus keeps
+      # keyboard focus across a list replace.
+
+      #: () -> untyped
+      def sort_control
+        form(action: view_context.move_find_list_path(@move), method: "get",
+             data: { controller: "auto-submit" }) do
+          label(class: "flex items-center gap-2 text-label-caps uppercase text-muted") do
+            span { I18n.t("find_lists.show.sort.label") }
+            select(
+              id: SORT_ID, name: "sort",
+              data: { action: "change->auto-submit#submit" },
+              class: "rounded-full border border-card-border bg-card px-4 py-2 text-body-md " \
+                     "normal-case tracking-normal text-text-warm focus:outline-none " \
+                     "focus:ring-2 focus:ring-accent-sage/40"
+            ) do
+              FindListEntry::SORTS.each_key do |key|
+                option(value: key, selected: key == @sort_key) { I18n.t("find_lists.show.sort.#{key}") }
+              end
+            end
+          end
         end
       end
 

@@ -314,12 +314,12 @@ class ::FindListEntry < ::ApplicationRecord
   include ::FindListEntry::GeneratedAssociationMethods
 
   def self.live_for: (untyped move, untyped user) -> ::FindListEntry::ActiveRecord_Relation
-  def self.rollup_for: (untyped move, untyped user) -> ::FindListEntry::ActiveRecord_Relation
+  def self.rollup_for: (untyped move, untyped user, ?untyped sort) -> ::FindListEntry::ActiveRecord_Relation
 
   module ::FindListEntry::GeneratedRelationMethods
     def live_for: (untyped move, untyped user) -> ::FindListEntry::ActiveRecord_Relation
 
-    def rollup_for: (untyped move, untyped user) -> ::FindListEntry::ActiveRecord_Relation
+    def rollup_for: (untyped move, untyped user, ?untyped sort) -> ::FindListEntry::ActiveRecord_Relation
   end
 
   class ::FindListEntry::ActiveRecord_Relation < ::ActiveRecord::Relation

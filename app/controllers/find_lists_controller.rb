@@ -21,7 +21,8 @@ class FindListsController < MoveScopedController
 
   #: () -> untyped
   def show
-    render Views::FindLists::Show.new(move: @move, entries: snapshot, editable: editable_move?)
+    render Views::FindLists::Show.new(move: @move, entries: snapshot, editable: editable_move?,
+                                      sort_key: sort_key)
   end
 
   # POST /moves/:move_id/find_list/items/:item_id
@@ -141,7 +142,7 @@ class FindListsController < MoveScopedController
 
   #: () -> Array[untyped]
   def snapshot
-    @snapshot ||= FindListEntry.snapshot_for(@move, current_user)
+    @snapshot ||= FindListEntry.snapshot_for(@move, current_user, sort_key)
   end
 
   # Membership in the already-loaded snapshot (not a second query). @item is
@@ -213,8 +214,26 @@ class FindListsController < MoveScopedController
     turbo_stream.replace(
       Components::FindLists::List::ID,
       view_context.render(Components::FindLists::List.new(move: @move, entries: snapshot,
-                                                          editable: editable_move?))
+                                                          editable: editable_move?, sort_key: sort_key))
     )
+  end
+
+  # The list's order (#849, UX rules 2 and 4): a permitted ?sort= on the page
+  # becomes the remembered choice; otherwise the last choice from the session,
+  # else the by-box default. One session value, not per Move: it is a
+  # preference about how the user walks a house, and it stays bounded.
+
+  #: () -> String
+  def sort_key
+    @sort_key ||= begin
+      requested = params[:sort].to_s
+      if FindListEntry::SORTS.key?(requested)
+        session[:find_list_sort] = requested
+      else
+        remembered = session[:find_list_sort].to_s
+        FindListEntry::SORTS.key?(remembered) ? remembered : FindListEntry::DEFAULT_SORT
+      end
+    end
   end
 
   # Kept items only (Item's default scope): pinning a discarded/foreign item 404s.
