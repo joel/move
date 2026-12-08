@@ -47,11 +47,11 @@ class AccountsController < ApplicationController
     in Dry::Monads::Failure(:organization_became_shared)
       # Someone joined an org mid-deletion (#366). Same reason as above, but an
       # earlier org in the loop may already have dropped the current subdomain.
-      redirect_to failure_redirect_url, allow_other_host: true, alert: t(".shared_data")
+      redirect_with_failure("account_shared_data", t(".shared_data"))
     in Dry::Monads::Failure(_)
       # A partial multi-org teardown may have dropped the current subdomain;
       # fall back to the apex so the elevator doesn't 404.
-      redirect_to failure_redirect_url, allow_other_host: true, alert: t(".failure")
+      redirect_with_failure("account_delete_failed", t(".failure"))
     end
   end
 
@@ -63,19 +63,24 @@ class AccountsController < ApplicationController
   end
 
   #: () -> String
-  def post_deletion_url
-    apex_host ? root_url(host: apex_host) : root_path
-  end
-
-  #: () -> String
   def deleted_notice_url
     host = apex_host
     host ? root_url(host:, notice: "account_deleted") : root_path(notice: "account_deleted")
   end
 
-  #: () -> String
-  def failure_redirect_url
-    current_subdomain_dropped? ? post_deletion_url : account_path
+  # A failed delete: back to the account page with a flash alert while the
+  # current subdomain still exists. Once a partial teardown has dropped it, the
+  # user lands on the apex instead, and a flash saved in this host-only session
+  # would never show there (#861). So the alert travels as an allow-listed key
+  # (`/?alert=<key>`) that WelcomeController maps back to the same message (#844).
+
+  #: (String key, String message) -> untyped
+  def redirect_with_failure(key, message)
+    return redirect_to(account_path, alert: message) unless current_subdomain_dropped?
+
+    host = apex_host
+    url = host ? root_url(host:, alert: key) : root_path(alert: key)
+    redirect_to url, allow_other_host: true
   end
 
   #: () -> untyped
