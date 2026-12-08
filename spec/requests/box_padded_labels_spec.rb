@@ -115,6 +115,20 @@ RSpec.describe "Box padded labels on lookup surfaces (#1007)" do
     expect(response.body).to include(chips).and include("Box 010")
   end
 
+  it "keeps Groups card chips for boxes \"1\" and \"01\" distinguishable (#1011)" do
+    one = create(:box, move:, number: "1")
+    zero_one = create(:box, move:, number: "01")
+    create(:item, :auto_confirmed, move:, box: one, name: "AA battery")
+    create(:item, :auto_confirmed, move:, box: zero_one, name: "AAA battery")
+    Clusters::Recompute.new.call(move:)
+
+    get move_gallery_path(move, view: "groups")
+
+    chip = ->(n) { ">#{I18n.t("galleries.groups.card.box_chip", number: n)}<" }
+    expect(response.body).to include(chip.call("1")).and include(chip.call("01"))
+    expect(response.body).not_to include(chip.call("001"))
+  end
+
   it "names the box 007 on the boxes-grid card badge" do
     box
 
