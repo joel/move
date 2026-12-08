@@ -49,13 +49,20 @@ erDiagram
   `organizations` row. Because Apartment runs as a single server, tenant writes
   inside `Apartment::Tenant.switch` run on the **same connection** and commit
   atomically with the public-schema writes.
+- **But today Accept holds that lock only around the org-join.**
+  `join_organization` commits and releases the lock before
+  `join_move_and_record` writes the tenant `MoveMembership` and activity rows.
+  A detach that ran in that gap would remove the org membership, and Accept
+  would then add a Move membership for a user who is no longer in the org.
+  **Prerequisite (slice 1):** Accept runs both joins in **one** transaction
+  under the org lock, so a detach sees either both rows or neither.
 
 ## 3. Principles
 
 1. **One lock, one transaction per org.** Each operation below runs under the
    #843 org row lock. It changes the public membership and the tenant rows in
-   one transaction, so it can't race an invite acceptance or an account
-   deletion. When one operation touches several orgs, it locks them in **org id
+   one transaction, so it can't race an invite acceptance (once Accept holds
+   the lock across both of its joins, see §2) or an account deletion. When one operation touches several orgs, it locks them in **org id
    order** so two such operations can't deadlock.
 2. **Every org keeps exactly one owner.** Leaving or deleting never orphans an
    org. The owner either transfers first or deletes the whole org (only when it
@@ -201,7 +208,8 @@ sequenceDiagram
 
 ## 7. Delivery slices (after sign-off)
 
-1. `Organizations::DetachMember` and `Organizations::Leave` (members and
+1. Widen the lock in `MoveInvitations::Accept` to cover both joins (§2), then
+   `Organizations::DetachMember` and `Organizations::Leave` (members and
    admins), with UI. Accounts::Delete then detaches non-owners. **This alone
    unblocks every invitee.**
 2. `Organizations::TransferOwnership` and UI. This unblocks owners.
