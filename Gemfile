@@ -125,7 +125,7 @@ group :development do
   # schema-derived model signatures (sig/rbs_rails/, freshness-checked in CI).
   gem "rbs", "~> 4.2", require: false
   gem "rbs_rails", "~> 0.13", require: false
-  gem "steep", "~> 2.0", require: false
+  gem "steep", "~> 2.1", require: false
 
   # Add speed badges [https://github.com/MiniProfiler/rack-mini-profiler]
   # gem "rack-mini-profiler"
