@@ -119,7 +119,34 @@ RSpec.describe "/account" do
     delete account_url
 
     apex = Rails.application.config.action_mailer.default_url_options.fetch(:host)
-    expect(response).to redirect_to(root_url(host: apex))
+    expect(response).to redirect_to("#{root_url(host: apex)}?alert=account_delete_failed")
+  end
+
+  # #861 — the failure alert can't ride the subdomain's host-only flash; it
+  # travels as an allow-listed key and the apex shows it.
+  [[:tenant_drop_failed, "account_delete_failed", "accounts.destroy.failure"],
+   [:organization_became_shared, "account_shared_data", "accounts.destroy.shared_data"]].each do |failure, key, message|
+    it "shows the #{failure} alert on the apex after the cross-host fallback" do
+      failing = instance_double(Accounts::Delete, call: Dry::Monads::Result::Failure.new(failure))
+      allow(Accounts::Delete).to receive(:new).and_return(failing)
+      allow(ActiveRecord::Base.connection).to receive(:schema_exists?).and_call_original
+      allow(ActiveRecord::Base.connection).to receive(:schema_exists?).with("gone-org").and_return(false)
+      apex = Rails.application.config.action_mailer.default_url_options.fetch(:host)
+      stub_current_tenant("gone-org")
+      host! "gone-org.#{apex}"
+
+      delete account_url
+      location = response.location
+      expect(location).to eq("#{root_url(host: apex)}?alert=#{key}")
+      expect(flash[:alert]).to be_nil # nothing saved in the dropped host's session
+
+      stub_current_tenant(nil)
+      host! apex
+      get location
+      expect(response).to redirect_to(root_path)
+      follow_redirect!
+      expect(response.body).to include(ERB::Util.html_escape(I18n.t(message)))
+    end
   end
 
   it "explains a delete lost to a concurrent org join with the shared-data alert (#366)" do

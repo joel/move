@@ -38,6 +38,25 @@ RSpec.describe "Welcomes" do
       expect(flash[:notice]).to be_nil
     end
 
+    it "turns an allow-listed alert key into an alert flash, signed in or not (#861)" do
+      get root_path(alert: "account_delete_failed")
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq(I18n.t("accounts.destroy.failure"))
+
+      stub_current_user(create(:user))
+      get root_path(alert: "account_shared_data")
+      expect(flash[:alert]).to eq(I18n.t("accounts.destroy.shared_data"))
+    end
+
+    it "strips an unknown alert key without rendering it" do
+      get root_path(alert: "Your account is locked, call us")
+
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to be_nil
+      follow_redirect!
+      expect(response.body).not_to include("call us")
+    end
+
     it "renders the plain page when no key is present" do
       get root_path
       expect(response).to have_http_status(:success)

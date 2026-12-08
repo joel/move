@@ -274,6 +274,16 @@ sequenceDiagram
   and immediately redirects to the clean `/`, so a reload or shared URL doesn't
   replay it. Only a signed-out visitor gets the toast. Accepted limitation: anyone
   can craft the link, but all it can show is that one fixed sentence.
+- **Failure alerts cross hosts the same way (#861).** A failed delete stays on the
+  account page with a normal flash alert while the current subdomain exists. If a
+  partial multi-org teardown already dropped it, `AccountsController#redirect_with_failure`
+  sends the user to the apex with `?alert=account_delete_failed` (generic failure)
+  or `?alert=account_shared_data` (an org became shared mid-deletion).
+  `WelcomeController` maps them through a second allow-list (`CROSS_HOST_ALERTS`)
+  to `flash[:alert]`, again one-shot. Alerts show whether or not the apex session
+  is signed in: the account still exists, and the fixed texts claim nothing about
+  a deletion. Same accepted limitation: a crafted link can only show one of the
+  two fixed failure sentences.
 
 ```mermaid
 sequenceDiagram
@@ -281,13 +291,19 @@ sequenceDiagram
   participant S as acme.move-easy.org
   participant A as move-easy.org (apex)
   B->>S: DELETE /account
-  S->>S: Accounts::Delete, reset_session
-  S-->>B: 302 https://move-easy.org/?notice=account_deleted
-  B->>A: GET /?notice=account_deleted
-  A->>A: allow-listed key → flash[:notice]
+  alt deleted
+    S->>S: Accounts::Delete, reset_session
+    S-->>B: 302 https://move-easy.org/?notice=account_deleted
+  else failed after acme's schema was dropped (#861)
+    S-->>B: 302 https://move-easy.org/?alert=account_delete_failed
+  else failed, acme still exists
+    S-->>B: 302 /account + flash[:alert] (same host)
+  end
+  B->>A: GET /?notice=… or /?alert=…
+  A->>A: allow-listed key → flash[:notice] / flash[:alert]
   A-->>B: 302 /
   B->>A: GET /
-  A-->>B: 200 welcome page + success toast
+  A-->>B: 200 welcome page + toast
 ```
 
 ### Terms-agreement gate: every account accepts before any app surface (#369)
