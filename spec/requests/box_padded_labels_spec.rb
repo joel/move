@@ -39,6 +39,21 @@ RSpec.describe "Box padded labels on lookup surfaces (#1007)" do
     expect(response.body).to include("Box 007 · Kitchen")
   end
 
+  it "keeps find-list group headers for boxes \"1\" and \"01\" distinguishable (#1068)" do
+    one = create(:box, move:, number: "1")
+    zero_one = create(:box, move:, number: "01")
+    create(:find_list_entry, move:, user:, item: create(:item, move:, box: one, name: "Charger"))
+    create(:find_list_entry, move:, user:, item: create(:item, move:, box: zero_one, name: "Cable"))
+
+    get move_find_list_path(move)
+
+    header = ->(n) { ">#{I18n.t("find_lists.show.box_label", number: n)}<" }
+    aggregate_failures do
+      expect(response.body).to include(header.call("1")).and include(header.call("01"))
+      expect(response.body).not_to include(header.call("001"))
+    end
+  end
+
   it "names the box 007 on the review queue card caption" do
     pending_photo
 
