@@ -80,7 +80,7 @@ class ItemsController < MoveScopedController
         # and the "Confirm item" button (#375) has nothing left to confirm.
         format.turbo_stream do
           render turbo_stream: [save_status_stream(:saved), state_badge_stream(item),
-                                turbo_stream.remove(Views::Items::Show::CONFIRM_ID)]
+                                turbo_stream.remove(Views::Items::Show::CONFIRM_ID), *review_next_stream(item)]
         end
         format.html { redirect_to move_item_path(@move, item, **back_origin), notice: t(".updated", name: item.name) }
       end
@@ -251,6 +251,17 @@ class ItemsController < MoveScopedController
     )
   end
 
+  # On a review-walk visit (#1078) the confirming save reveals the walk's Next
+  # step in place of the removed Confirm button; no stream on any other visit.
+
+  #: (untyped item) -> Array[untyped]
+  def review_next_stream(item)
+    return [] unless Components::Items::ReviewNext.applies?(back_origin, editable_move?)
+
+    [turbo_stream.replace(Components::Items::ReviewNext::ID,
+                          view_context.render(Components::Items::ReviewNext.new(move: @move, item: item)))]
+  end
+
   # The page the item was opened from (#960), allow-listed by Items::BackLink
   # (never a URL). Threaded through the item page's forms and every redirect
   # back to it, so an action doesn't reset the back link to the box.
@@ -377,9 +388,7 @@ class ItemsController < MoveScopedController
   # resolve is treated as a pure add. Mirrors Items::CreateManual#ensure_open.
 
   #: () -> bool
-  def pure_add_closed?
-    source_media.nil? && !@box.capturable?
-  end
+  def pure_add_closed? = source_media.nil? && !@box.capturable?
 
   # Recovery flow: a manual add launched from an orphaned photo carries the photo
   # id (query param on `new`, hidden field on `create`) so the item attaches to it.
@@ -431,7 +440,5 @@ class ItemsController < MoveScopedController
   def item_params = item_attributes.to_h.symbolize_keys
 
   #: () -> untyped
-  def item_attributes
-    params.expect(item: [:name])
-  end
+  def item_attributes = params.expect(item: [:name])
 end

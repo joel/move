@@ -44,7 +44,7 @@ class ReviewsController < MoveScopedController
   #: () -> untyped
   def index
     media = first_unreviewed_media
-    return redirect_to(move_item_path(@move, loose_item), **loose_item_flash) if !media && loose_item
+    return redirect_to(loose_item_path, **loose_item_flash) if !media && loose_item
 
     return redirect_to(move_box_path(@move, @box), notice: t("reviews.flash.nothing")) unless media ||= review_media.first
 
@@ -336,11 +336,13 @@ class ReviewsController < MoveScopedController
   # #1061), else the box page.
 
   #: () -> String
-  def finish_href
-    return move_review_path(@move) if queue_mode?
+  def finish_href = queue_mode? ? move_review_path(@move) : (loose_item_path || move_box_path(@move, @box))
 
-    loose_item ? move_item_path(@move, loose_item) : move_box_path(@move, @box)
-  end
+  # The loose item's page, tagged as a review-walk visit (#1078) so it offers
+  # the Next step back to this box's review entry once the item is confirmed.
+
+  #: () -> String?
+  def loose_item_path = loose_item && move_item_path(@move, loose_item, from: Components::Items::BackLink::REVIEW)
 
   # The first unreviewed in-box item the photo walk can't reach (photo-less, or
   # moved in with a foreign source photo) — resolved on its detail page.
