@@ -44,6 +44,7 @@ RSpec.describe "Box padded labels on lookup surfaces (#1007)" do
     zero_one = create(:box, move:, number: "01")
     create(:find_list_entry, move:, user:, item: create(:item, move:, box: one, name: "Charger"))
     create(:find_list_entry, move:, user:, item: create(:item, move:, box: zero_one, name: "Cable"))
+    create(:find_list_entry, move:, user:, item: create(:item, move:, box:, name: "Lamp"))
 
     get move_find_list_path(move)
 
@@ -51,6 +52,7 @@ RSpec.describe "Box padded labels on lookup surfaces (#1007)" do
     aggregate_failures do
       expect(response.body).to include(header.call("1")).and include(header.call("01"))
       expect(response.body).not_to include(header.call("001"))
+      expect(response.body).to include(">Box 007 · Kitchen<")
     end
   end
 
