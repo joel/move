@@ -9,7 +9,7 @@ RSpec.describe "Item page Next step from a box's review walk" do
   let(:user) { create(:user) }
   let(:move) { create(:move, created_by: user) }
   let(:box) { create(:box, move:) }
-  let(:next_href) { %(href="#{move_box_review_path(move, box)}") }
+  let(:next_href) { %(href="#{move_box_review_path(move, box, from: "review")}") }
   let(:placeholder) { %(id="#{Components::Items::ReviewNext::ID}") }
 
   before do
@@ -68,13 +68,32 @@ RSpec.describe "Item page Next step from a box's review walk" do
     follow_redirect!
     expect(response.body).to include(next_href)
 
-    get move_box_review_path(move, box)
+    get move_box_review_path(move, box, from: "review")
     expect(response).to redirect_to(move_item_path(move, second, from: "review"))
 
     patch move_item_path(move, second, from: "review"), params: { item: { name: "Lamp" } }
-    get move_box_review_path(move, box)
+    get move_box_review_path(move, box, from: "review")
     expect(response).to redirect_to(move_box_path(move, box))
     expect(flash[:notice]).to eq(I18n.t("reviews.flash.nothing"))
+  end
+
+  it "ends a continued walk at the box, not on an already-reviewed photo" do
+    media = create(:media, move:, box:)
+    create(:item, move:, box:, source_media: media, name: "Sofa", review_state: "confirmed")
+
+    get move_box_review_path(move, box, from: "review")
+
+    expect(response).to redirect_to(move_box_path(move, box))
+    expect(flash[:notice]).to eq(I18n.t("reviews.flash.nothing"))
+  end
+
+  it "keeps the plain entry's first-photo fallback" do
+    media = create(:media, move:, box:)
+    create(:item, move:, box:, source_media: media, name: "Sofa", review_state: "confirmed")
+
+    get move_box_review_path(move, box)
+
+    expect(response).to redirect_to(move_box_review_photo_path(move, box, media))
   end
 
   it "renders nothing new without the review origin" do

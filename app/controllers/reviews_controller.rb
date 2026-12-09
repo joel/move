@@ -46,7 +46,10 @@ class ReviewsController < MoveScopedController
     media = first_unreviewed_media
     return redirect_to(loose_item_path, **loose_item_flash) if !media && loose_item
 
-    return redirect_to(move_box_path(@move, @box), notice: t("reviews.flash.nothing")) unless media ||= review_media.first
+    # A review-walk continuation (#1078, the loose item's Next) ends at the box
+    # once nothing is pending, rather than reopening an already-reviewed photo.
+    media ||= review_media.first unless params[:from] == Components::Items::BackLink::REVIEW
+    return redirect_to(move_box_path(@move, @box), notice: t("reviews.flash.nothing")) unless media
 
     redirect_to move_box_review_photo_path(@move, @box, media)
   end
