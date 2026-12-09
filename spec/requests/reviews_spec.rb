@@ -59,6 +59,32 @@ RSpec.describe "Per-photo review" do
         expect(response).to redirect_to(move_item_path(move, loose))
       end
 
+      # #1069 — the alert asks the user to confirm or rename the item, which
+      # only an editor of a writable Move can do on the item page.
+      it "doesn't tell a viewer to confirm a loose item they can't edit" do
+        loose = create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
+        viewer = create(:user)
+        create(:move_membership, move:, user: viewer, role: "viewer")
+        stub_current_user(viewer)
+
+        get move_box_review_path(move, box)
+
+        expect(response).to redirect_to(move_item_path(move, loose))
+        expect(flash[:alert]).to be_nil
+        expect(flash[:notice]).to eq(I18n.t("reviews.flash.loose_item_read_only"))
+      end
+
+      it "doesn't tell an archived-Move member to confirm a loose item" do
+        loose = create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
+        move.update!(status: "archived")
+
+        get move_box_review_path(move, box)
+
+        expect(response).to redirect_to(move_item_path(move, loose))
+        expect(flash[:alert]).to be_nil
+        expect(flash[:notice]).to eq(I18n.t("reviews.flash.loose_item_read_only"))
+      end
+
       it "still walks own-photo pending items first" do
         create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
         detected(name: "Mug")

@@ -44,8 +44,7 @@ class ReviewsController < MoveScopedController
   #: () -> untyped
   def index
     media = first_unreviewed_media
-    loose = media ? nil : loose_item
-    return redirect_to(move_item_path(@move, loose), alert: t("reviews.flash.loose_item")) if loose
+    return redirect_to(move_item_path(@move, loose_item), **loose_item_flash) if !media && loose_item
 
     return redirect_to(move_box_path(@move, @box), notice: t("reviews.flash.nothing")) unless media ||= review_media.first
 
@@ -348,6 +347,12 @@ class ReviewsController < MoveScopedController
 
   #: () -> untyped
   def loose_item = @loose_item ||= @box.items.unreviewed_outside(review_media.map(&:id)).ordered.first
+
+  # The loose-item alert asks the user to confirm or rename it; a viewer or an
+  # archived Move gets the item page read-only, so tell them only why (#1069).
+
+  #: () -> Hash[Symbol, String]
+  def loose_item_flash = editable_move? ? { alert: t("reviews.flash.loose_item") } : { notice: t("reviews.flash.loose_item_read_only") }
 
   #: () -> String
   def mark_href = move_box_review_mark_reviewed_path(@move, @box, @media, **queue_query)
