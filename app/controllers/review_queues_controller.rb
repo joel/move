@@ -38,7 +38,12 @@ class ReviewQueuesController < MoveScopedController
       # away from their photo's box — resolved on the item page instead, #146).
       # The caught-up empty state must not claim "everything reviewed" while
       # the entry-point badges still count them.
-      leftover_unreviewed: rows.any? ? 0 : @move.items.unreviewed.count
+      leftover_unreviewed: rows.any? ? 0 : @move.items.unreviewed.count,
+      # The caught-up state's way forward (#1077): with no photo left, every
+      # pending item is loose, so open the oldest — the same order the box
+      # entry's loose_item uses (#1061/#1070).
+      leftover_item: rows.any? ? nil : @move.items.unreviewed.ordered.first,
+      editable: editable_move?
     )
   end
 

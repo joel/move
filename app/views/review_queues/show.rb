@@ -7,9 +7,17 @@ module Views
     # cross-box walk. Sibling of the Gallery (shared ViewToggle); renders inside
     # the AppLayout sidebar shell.
     class Show < Views::Base
-      #: (move: untyped, media: untyped, pending_counts: untyped, ?over_cap: untyped, ?had_reviewable: untyped, ?leftover_unreviewed: untyped) -> void
+      # @rbs move: untyped
+      # @rbs media: untyped
+      # @rbs pending_counts: untyped
+      # @rbs over_cap: untyped
+      # @rbs had_reviewable: untyped
+      # @rbs leftover_unreviewed: untyped
+      # @rbs leftover_item: untyped
+      # @rbs editable: bool
+      # @rbs return: void
       def initialize(move:, media:, pending_counts:, over_cap: false, had_reviewable: false,
-                     leftover_unreviewed: 0)
+                     leftover_unreviewed: 0, leftover_item: nil, editable: true)
         @move = move
         @media = media
         @pending_counts = pending_counts
@@ -18,6 +26,10 @@ module Views
         # Unreviewed items with no walkable photo (resolved on the item page) —
         # keeps the caught-up copy honest while the entry badges count them.
         @leftover_unreviewed = leftover_unreviewed
+        # The oldest of those, opened by the caught-up state's primary action
+        # (#1077); a viewer or archived Move gets a neutral "view" (#1072).
+        @leftover_item = leftover_item
+        @editable = editable
       end
 
       #: () -> void
@@ -93,6 +105,7 @@ module Views
             title: I18n.t("review_queues.show.empty.caught_up_title"),
             description: caught_up_description
           ) do
+            leftover_action if @leftover_item
             render Components::Ui::Button.new(
               label: I18n.t("review_queues.show.empty.browse_gallery"),
               href: move_gallery_path(@move),
@@ -108,6 +121,19 @@ module Views
         end
       end
 
+      # The forward path out of a caught-up queue that still counts loose items
+      # (#1077, UX rule 1): open the oldest on its item page. Only an editor of
+      # a writable Move is invited to review it; others just view it (#1072).
+
+      #: () -> untyped
+      def leftover_action
+        key = @editable ? "review_leftover" : "view_leftover"
+        render Components::Ui::Button.new(
+          label: I18n.t("review_queues.show.empty.#{key}"),
+          href: move_item_path(@move, @leftover_item)
+        )
+      end
+
       # "Every detected item has been reviewed" would lie while photo-less /
       # moved-away pending items still count in the entry badges — those are
       # resolved from their item pages (#146), so say so.
@@ -115,7 +141,8 @@ module Views
       #: () -> String
       def caught_up_description
         if @leftover_unreviewed.to_i.positive?
-          I18n.t("review_queues.show.empty.caught_up_leftover", count: @leftover_unreviewed)
+          key = @editable ? "caught_up_leftover" : "caught_up_leftover_read_only"
+          I18n.t("review_queues.show.empty.#{key}", count: @leftover_unreviewed)
         else
           I18n.t("review_queues.show.empty.caught_up_description")
         end
