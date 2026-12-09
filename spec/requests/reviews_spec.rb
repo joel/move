@@ -1062,7 +1062,7 @@ RSpec.describe "Per-photo review" do
 
       aggregate_failures do
         expect(response.body).to include(
-          %(aria-label="#{I18n.t("reviews.photo.view_box", number: box.number)}")
+          %(aria-label="#{I18n.t("reviews.photo.view_box", number: box.padded_number)}")
         )
         # The badge anchor carries the box href (the queue-mode box jump).
         expect(response.body).to include(%(href="#{move_box_path(move, box)}"))
@@ -1074,7 +1074,7 @@ RSpec.describe "Per-photo review" do
 
       get move_box_review_photo_path(move, box, media)
 
-      expect(response.body).not_to include(I18n.t("reviews.photo.view_box", number: box.number))
+      expect(response.body).not_to include(I18n.t("reviews.photo.view_box", number: box.padded_number))
     end
 
     it "locates the photo with a Box badge and exits to the queue from the last photo" do
@@ -1083,7 +1083,7 @@ RSpec.describe "Per-photo review" do
       get move_box_review_photo_path(move, box, media, queue: "move")
 
       aggregate_failures do
-        expect(response.body).to include(I18n.t("reviews.photo.queue_badge", number: box.number))
+        expect(response.body).to include(I18n.t("reviews.photo.queue_badge", number: box.padded_number))
         expect(response.body).to include(I18n.t("reviews.photo.queue_progress.zero"))
         # The pending photo renders the Mark/Ignore pair; both exit to the queue.
         expect(response.body).to include(I18n.t("reviews.photo.mark_reviewed"))
