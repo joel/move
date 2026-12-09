@@ -56,8 +56,15 @@ RSpec.describe "Box detail & lifecycle" do
     visit move_box_path(move, box)
     click_link I18n.t("boxes.show.pending_review", count: 1)
 
-    expect(page).to have_current_path(move_item_path(move, item))
+    expect(page).to have_current_path(move_item_path(move, item, from: "review"))
     expect(page).to have_text(I18n.t("reviews.flash.loose_item"))
+
+    # #1078 — confirming it offers the walk's Next step, which ends at the box.
+    click_button I18n.t("items.show.confirm")
+    click_link I18n.t("items.show.review_next")
+
+    expect(page).to have_current_path(move_box_path(move, box))
+    expect(page).to have_text(I18n.t("reviews.flash.nothing"))
   end
 
   it "routes the review CTA to a moved-in item whose source photo belongs to another box (#1067)" do
@@ -70,7 +77,7 @@ RSpec.describe "Box detail & lifecycle" do
     visit move_box_path(move, box)
     click_link I18n.t("boxes.show.pending_review", count: 1)
 
-    expect(page).to have_current_path(move_item_path(move, item))
+    expect(page).to have_current_path(move_item_path(move, item, from: "review"))
   end
 
   it "shows a permanent green review link once every item is reviewed" do

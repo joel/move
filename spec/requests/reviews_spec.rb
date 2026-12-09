@@ -46,7 +46,7 @@ RSpec.describe "Per-photo review" do
 
         get move_box_review_path(move, box)
 
-        expect(response).to redirect_to(move_item_path(move, loose))
+        expect(response).to redirect_to(move_item_path(move, loose, from: "review"))
         expect(flash[:alert]).to eq(I18n.t("reviews.flash.loose_item"))
       end
 
@@ -56,7 +56,7 @@ RSpec.describe "Per-photo review" do
 
         get move_box_review_path(move, box)
 
-        expect(response).to redirect_to(move_item_path(move, loose))
+        expect(response).to redirect_to(move_item_path(move, loose, from: "review"))
       end
 
       # #1069 — the alert asks the user to confirm or rename the item, which
@@ -69,7 +69,7 @@ RSpec.describe "Per-photo review" do
 
         get move_box_review_path(move, box)
 
-        expect(response).to redirect_to(move_item_path(move, loose))
+        expect(response).to redirect_to(move_item_path(move, loose, from: "review"))
         expect(flash[:alert]).to be_nil
         expect(flash[:notice]).to eq(I18n.t("reviews.flash.loose_item_read_only"))
       end
@@ -80,7 +80,7 @@ RSpec.describe "Per-photo review" do
 
         get move_box_review_path(move, box)
 
-        expect(response).to redirect_to(move_item_path(move, loose))
+        expect(response).to redirect_to(move_item_path(move, loose, from: "review"))
         expect(flash[:alert]).to be_nil
         expect(flash[:notice]).to eq(I18n.t("reviews.flash.loose_item_read_only"))
       end
@@ -1253,7 +1253,7 @@ RSpec.describe "Per-photo review" do
 
       post move_box_review_mark_reviewed_path(move, box, media)
 
-      expect(response).to redirect_to(move_item_path(move, loose))
+      expect(response).to redirect_to(move_item_path(move, loose, from: "review"))
       expect(flash[:alert]).to eq(I18n.t("reviews.flash.loose_item"))
     end
 
@@ -1280,7 +1280,7 @@ RSpec.describe "Per-photo review" do
 
       get move_box_review_photo_path(move, box, media)
 
-      expect(response.body).to include(%(href="#{move_item_path(move, loose)}"))
+      expect(response.body).to include(%(href="#{move_item_path(move, loose, from: "review")}"))
     end
   end
 end

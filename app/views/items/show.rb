@@ -163,6 +163,7 @@ module Views
           models: [@move, @item], item: @item, autosave: true, url: move_item_path(@move, @item, **@origin)
         )
         confirm_control
+        review_next
         render Components::Items::PresenceControls.new(
           move: @move, item: @item, boxes: @boxes, editable: @editable, origin: @origin
         )
@@ -184,6 +185,15 @@ module Views
           button(type: "submit", id: CONFIRM_ID, form: Components::ItemForm::AUTOSAVE_ID,
                  class: Components::Ui::Button.classes(variant: :secondary)) { I18n.t("items.show.confirm") }
         end
+      end
+
+      # The review walk's Next step (#1078), on a visit from a box's review entry.
+
+      #: () -> untyped
+      def review_next
+        return unless Components::Items::ReviewNext.applies?(@origin, @editable)
+
+        render Components::Items::ReviewNext.new(move: @move, item: @item)
       end
 
       # Read-only detail for viewers / archived Moves: the item name, rendered as
