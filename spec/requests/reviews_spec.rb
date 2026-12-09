@@ -1197,4 +1197,64 @@ RSpec.describe "Per-photo review" do
       expect(response).to redirect_to(move_box_review_photo_path(move, box, media, queue: "move"))
     end
   end
+
+  # #1067 — #1061 routes the review entry to a loose pending item (no own photo
+  # backs it), but the box page's badge and the walk's finish still miss it.
+  describe "loose pending items (#1067)" do
+    let(:badge) { %(id="#{Components::BoxReviewBadge::ID}") }
+
+    it "shows the review badge on a box whose only pending item was moved in" do
+      foreign = create(:media, move:, box: create(:box, move:))
+      create(:item, move:, box:, source_media: foreign, name: "Lamp", review_state: "pending_review")
+
+      get move_box_path(move, box)
+
+      expect(response.body).to include(badge).and include(%(href="#{move_box_review_path(move, box)}"))
+      expect(response.body).to include(I18n.t("boxes.show.pending_review", count: 1))
+    end
+
+    it "shows the review badge on a box whose only pending item is photo-less" do
+      create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
+
+      get move_box_path(move, box)
+
+      expect(response.body).to include(badge)
+    end
+
+    it "finishes the walk at the first loose pending item, not the box page" do
+      detected(name: "Chair")
+      loose = create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
+
+      post move_box_review_mark_reviewed_path(move, box, media)
+
+      expect(response).to redirect_to(move_item_path(move, loose))
+      expect(flash[:alert]).to eq(I18n.t("reviews.flash.loose_item"))
+    end
+
+    it "keeps the queue page as the finish target in queue mode" do
+      detected(name: "Chair")
+      create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
+
+      post move_box_review_mark_reviewed_path(move, box, media, queue: "move")
+
+      expect(response).to redirect_to(move_review_path(move))
+    end
+
+    it "shows no badge on a box with nothing to review" do
+      create(:item, move:, box:, name: "Cable", review_state: "confirmed")
+
+      get move_box_path(move, box)
+
+      expect(response.body).not_to include(badge)
+    end
+
+    it "points the last photo's Ignore link at the first loose pending item" do
+      detected(name: "Chair")
+      loose = create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
+
+      get move_box_review_photo_path(move, box, media)
+
+      expect(response.body).to include(%(href="#{move_item_path(move, loose)}"))
+    end
+  end
 end

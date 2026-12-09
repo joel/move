@@ -391,6 +391,7 @@ class BoxesController < MoveScopedController
     review_media_ids = @box.media.not_generated
                            .where(id: @box.items.where.not(source_media_id: nil).select(:source_media_id))
                            .ids
+    pending_count = unreviewed_count(scope)
     # The find-list pin renders while the box is physically shut (#747) —
     # gate + personal pin set from the shared FindListPinnable concern.
     Views::Boxes::Show.new(
@@ -405,13 +406,15 @@ class BoxesController < MoveScopedController
       # ready: exclude captures still ingesting / failed (#545) — those show
       # (with status) only in the capture panel, never as an inert gallery tile.
       media: @box.media.ready.not_generated.includes(image_attachment: :blob).recent_first,
-      editable: editable_move?, pending_count: unreviewed_count(scope),
-      # Whether this box has at least one of ITS OWN photos that produced an item —
-      # the per-photo review walk's membership (mirrors ReviewsController#review_media,
-      # which intersects with @box.media so a moved-in item's foreign source photo
-      # doesn't count). Drives the permanent review badge: shown whenever true,
-      # green when nothing is pending, tertiary while items await review.
-      reviewable: @box.media.exists?(id: review_media_ids),
+      editable: editable_move?, pending_count:,
+      # Whether the review entry has anywhere to go: one of the box's OWN photos
+      # that produced an item (the per-photo walk's membership — mirrors
+      # ReviewsController#review_media, so a moved-in item's foreign source photo
+      # doesn't count), OR any unreviewed in-box item, which the entry routes to
+      # its detail page when no photo backs it (#1061/#1067). Drives the permanent
+      # review badge: shown whenever true, green when nothing is pending,
+      # tertiary while items await review.
+      reviewable: review_media_ids.any? || pending_count.positive?,
       # Photos that produced an item (in-box OR removed) — the per-photo review
       # walk's membership; only these gallery photos link into review.
       reviewable_media_ids: review_media_ids,
