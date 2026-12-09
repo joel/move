@@ -388,6 +388,26 @@ RSpec.describe "Items" do
 
       expect(response.body).not_to include('name="target_box_id"')
     end
+
+    # #1076: boxes "1" and "01" both pad to "001" — the options must stay
+    # distinguishable (open and disabled unpacked alike).
+    it "keeps boxes numbered \"1\" and \"01\" distinguishable" do
+      one = create(:box, move:, number: "1")
+      zero_one = create(:box, move:, number: "01")
+      unpacked_one = create(:box, move:, status: "unpacked", number: "2")
+      unpacked_zero_two = create(:box, move:, status: "unpacked", number: "02")
+      item = create(:item, :manual, move:, box:)
+
+      get move_item_path(move, item)
+
+      options = response.parsed_body.css("select[name=target_box_id] option")
+      labels = options.to_h { |o| [o["value"], o.text.strip] }
+      aggregate_failures do
+        expect(labels.values.uniq.size).to eq(labels.size)
+        expect(labels[one.id]).not_to eq(labels[zero_one.id])
+        expect(labels[unpacked_one.id]).not_to eq(labels[unpacked_zero_two.id])
+      end
+    end
   end
 
   describe "PATCH /moves/:move_id/items/:id/move" do
