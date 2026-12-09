@@ -8,6 +8,7 @@
 # pattern-match, render.
 class UnpackingController < MoveScopedController
   include BoxGridItems
+  include BoxReviewEntry
 
   before_action :set_box
   before_action :ensure_unpacking_surface, only: :show
@@ -331,18 +332,17 @@ class UnpackingController < MoveScopedController
   def fresh_media(id) = id && @box.media.ready.not_generated.find_by(id: id)
 
   # Item.unreviewed counts in-box items only, so toggling an unreviewed item's
-  # presence changes the badge (Codex #728). Turbo ignores the replace when the
-  # box has no walkable photo (the badge simply isn't in the DOM).
+  # presence changes the badge (Codex #728) — and, on a box with no walkable
+  # photo, whether it shows at all (#1074). The always-rendered slot is the
+  # target, so the stream can fill, update or empty it under the same rule as
+  # the full page. Morph keeps a focused badge's focus (UX rule 5).
 
   #: () -> untyped
   def review_badge_stream
-    turbo_stream.replace(
-      Components::BoxReviewBadge::ID,
-      view_context.render(Components::BoxReviewBadge.new(
-                            move: @move, box: @box,
-                            pending_count: authorized_scope(@box.items).unreviewed.count
-                          ))
-    )
+    pending = authorized_scope(@box.items).unreviewed.count
+    banner = Components::Boxes::ReviewBanner.new(move: @move, box: @box, pending_count: pending,
+                                                 reviewable: box_reviewable?(box_review_media_ids, pending))
+    turbo_stream.replace(Components::Boxes::ReviewBanner::ID, view_context.render(banner), method: :morph)
   end
 
   #: () -> untyped

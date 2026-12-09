@@ -855,7 +855,7 @@ RSpec.describe "Unpacking" do
       patch move_box_unpacking_remove_path(move, box, pending, params: { origin: "box" }), as: :turbo_stream
 
       expect(response.body)
-        .to include(%(target="#{Components::BoxReviewBadge::ID}"))
+        .to include(%(target="#{Components::Boxes::ReviewBanner::ID}"))
         .and include(I18n.t("boxes.show.review_complete"))
     end
 
