@@ -44,6 +44,10 @@ en:
   activerecord:
     errors:
       models:
+        box:
+          attributes:
+            number:
+              duplicate_value: "matches Box %{label}, which already exists in this Move"
         media:
           attributes:
             image:

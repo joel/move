@@ -346,6 +346,18 @@ RSpec.describe "Boxes" do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
+    # #1085 — "007" beside Box 7 would print a second #007 label.
+    it "re-renders the form with a clear error for a number matching an existing box" do
+      create(:box, move:, number: "7")
+
+      expect do
+        post move_boxes_path(move), params: { box: { number: "007" } }
+      end.not_to change(Box, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("Number matches Box 007, which already exists in this Move")
+    end
+
     it "persists a description submitted with the form" do
       post move_boxes_path(move), params: { box: { room_name: "Kitchen", description: "Pots and pans" } }
 
@@ -977,6 +989,17 @@ RSpec.describe "Boxes" do
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(box.reload.number).to eq("1")
+    end
+
+    it "re-renders the form with a clear error when renumbering onto an existing box (#1085)" do
+      create(:box, move:, number: "7")
+      box = create(:box, move:, number: "8")
+
+      patch move_box_path(move, box), params: { box: { number: "07" } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("Number matches Box 007, which already exists in this Move")
+      expect(box.reload.number).to eq("8")
     end
 
     it "updates the description" do

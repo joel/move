@@ -9,6 +9,7 @@ module Boxes
     include MoveWritable
     include Boxes::RoomResolution
     include Search::Reindexing
+    include Boxes::NumberGuard
 
     ATTRS = %i[number length_cm width_cm height_cm weight_kg description].freeze
 
@@ -33,7 +34,9 @@ module Boxes
       ActiveRecord::Base.transaction do
         attrs = params.slice(*ATTRS)
         attrs[:room] = find_or_create_room(box.move, params[:room_name]) if params[:room_name].present?
-        box.update!(attrs)
+        box.assign_attributes(attrs)
+        guard_number!(box) if box.number_changed?
+        box.save!
       end
       Success(box)
     rescue ActiveRecord::RecordInvalid => e
