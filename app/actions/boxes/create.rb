@@ -8,6 +8,7 @@ module Boxes
   class Create < BaseAction
     include MoveWritable
     include Boxes::RoomResolution
+    include Boxes::NumberGuard
 
     #: (move: untyped, params: untyped, creator: untyped) -> Dry::Monads::Result[untyped, untyped]
     def call(move:, params:, creator:)
@@ -27,13 +28,16 @@ module Boxes
       box = nil
       ActiveRecord::Base.transaction do
         room = find_or_create_room(move, params[:room_name])
-        box = move.boxes.create!(
+        built = move.boxes.new(
           number: params[:number].presence || next_number(move),
           qr_token: SecureRandom.urlsafe_base64(16),
           room: room,
           description: params[:description],
           **dimensions(params)
         )
+        guard_number!(built)
+        built.save!
+        box = built
       end
       Success(box)
     rescue ActiveRecord::RecordInvalid => e
