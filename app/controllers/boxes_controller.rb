@@ -99,7 +99,7 @@ class BoxesController < MoveScopedController
 
     case result
     in Dry::Monads::Success(box)
-      redirect_to_index_showcasing(box, t(".created", number: box.number),
+      redirect_to_index_showcasing(box, t(".created", number: box.padded_number),
                                    room_id: (box.room_id if filter_room))
     in Dry::Monads::Failure(errors)
       box = @move.boxes.new(box_params)
@@ -117,7 +117,7 @@ class BoxesController < MoveScopedController
   def duplicate
     case Boxes::Duplicate.new.call(box: @box, creator: current_user)
     in Dry::Monads::Success(box)
-      redirect_to_index_showcasing(box, t(".created", number: box.number))
+      redirect_to_index_showcasing(box, t(".created", number: box.padded_number))
     in Dry::Monads::Failure
       redirect_to move_boxes_path(@move), alert: t(".failed")
     end
@@ -133,7 +133,7 @@ class BoxesController < MoveScopedController
 
     case result
     in Dry::Monads::Success(box)
-      redirect_to move_box_path(@move, box), notice: t(".updated", number: box.number)
+      redirect_to move_box_path(@move, box), notice: t(".updated", number: box.padded_number)
     in Dry::Monads::Failure(errors)
       @box.assign_attributes(box_params)
       @box.errors.merge!(errors) if errors.respond_to?(:each)
@@ -210,7 +210,7 @@ class BoxesController < MoveScopedController
   def destroy
     case Boxes::Delete.new.call(box: @box, actor: current_user)
     in Dry::Monads::Success(box)
-      redirect_to move_boxes_path(@move), notice: t(".deleted", number: box.number)
+      redirect_to move_boxes_path(@move), notice: t(".deleted", number: box.padded_number)
     in Dry::Monads::Failure
       redirect_to move_box_path(@move, @box), alert: t(".failed")
     end

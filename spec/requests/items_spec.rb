@@ -433,7 +433,7 @@ RSpec.describe "Items" do
         expect(source.reload.status).to eq("unpacked")
         expect(target.reload.status).to eq("unpacking")
         expect(response.body)
-          .to include(I18n.t("items.move.moved_box_unpacked", number: "8", source: "3"))
+          .to include(I18n.t("items.move.moved_box_unpacked", number: "008", source: "003"))
           .and include(I18n.t("items.move.view_box"))
           .and include(move_box_path(move, source))
       end
@@ -455,7 +455,7 @@ RSpec.describe "Items" do
       follow_redirect!
 
       expect(response.body)
-        .to include(I18n.t("items.move.moved_box_unpacked", number: "8", source: "4"))
+        .to include(I18n.t("items.move.moved_box_unpacked", number: "008", source: "004"))
         .and include(move_box_path(move, left))
     end
 
@@ -470,7 +470,7 @@ RSpec.describe "Items" do
 
       aggregate_failures do
         expect(source.reload.status).to eq("unpacking")
-        expect(response.body).to include(I18n.t("items.move.moved", number: "8"))
+        expect(response.body).to include(I18n.t("items.move.moved", number: "008"))
         expect(response.body).not_to include(I18n.t("items.move.view_box"))
       end
     end
@@ -484,13 +484,13 @@ RSpec.describe "Items" do
 
       aggregate_failures do
         expect(response).to redirect_to(move_item_path(move, item))
-        expect(flash[:alert]).to eq(I18n.t("items.move.box_unpacked", number: "8"))
+        expect(flash[:alert]).to eq(I18n.t("items.move.box_unpacked", number: "008"))
         expect(item.reload.box).to eq(source)
         expect(item.presence_state).to eq("in_box")
         expect(source.reload.status).to eq("unpacking") # the refusal completes nothing
       end
       follow_redirect!
-      expect(response.body).to include(I18n.t("items.move.box_unpacked", number: "8"))
+      expect(response.body).to include(I18n.t("items.move.box_unpacked", number: "008"))
     end
 
     it "does not claim a completion when the emptied source box is still packing" do
@@ -503,7 +503,7 @@ RSpec.describe "Items" do
 
       aggregate_failures do
         expect(source.reload.status).to eq("packing")
-        expect(response.body).to include(I18n.t("items.move.moved", number: "8"))
+        expect(response.body).to include(I18n.t("items.move.moved", number: "008"))
       end
     end
   end
@@ -592,7 +592,7 @@ RSpec.describe "Items" do
         expect(box.reload.status).to eq("unpacked")
         expect(response.body)
           .to include(%(action="replace" target="#{Components::Items::StateBadges::ID}"))
-          .and include(I18n.t("items.mark_removed.box_unpacked", number: "7"))
+          .and include(I18n.t("items.mark_removed.box_unpacked", number: "007"))
           .and include(I18n.t("items.mark_removed.view_box"))
           .and include(move_box_path(move, box))
         expect(response.body).not_to include(I18n.t("items.mark_removed.removed"))
@@ -637,7 +637,7 @@ RSpec.describe "Items" do
 
       patch mark_removed_move_item_path(move, item), as: :turbo_stream
 
-      expect(response.body).to include(I18n.t("items.mark_removed.box_unpacked", number: "7"))
+      expect(response.body).to include(I18n.t("items.mark_removed.box_unpacked", number: "007"))
       expect(response.body).not_to include(I18n.t("items.mark_removed.removed"))
     end
 
@@ -649,7 +649,7 @@ RSpec.describe "Items" do
       follow_redirect!
 
       expect(response.body)
-        .to include(I18n.t("items.mark_removed.box_unpacked", number: "7"))
+        .to include(I18n.t("items.mark_removed.box_unpacked", number: "007"))
         .and include(I18n.t("items.mark_removed.view_box"))
     end
 
