@@ -49,6 +49,25 @@ RSpec.describe "Box number collisions (#1085)" do # rubocop:disable RSpec/Descri
       end.not_to change(move.rooms, :count)
     end
 
+    # #1091 — the model's numericality accepted a sign ("+7"), the guard only
+    # saw plain digits, so "+7" was stored beside "7" and printed a second #007.
+    it "rejects \"+7\" when Box 7 exists" do
+      create(:box, move:, number: "7")
+
+      result = described_class.new.call(move:, params: { number: "+7" }, creator:)
+
+      expect(result).to be_failure
+      expect(result.failure[:number]).to be_present
+      expect(move.boxes.count).to eq(1)
+    end
+
+    it "still rejects \"-7\"" do
+      result = described_class.new.call(move:, params: { number: "-7" }, creator:)
+
+      expect(result).to be_failure
+      expect(result.failure[:number]).to be_present
+    end
+
     it "leaves a non-integer number untouched for the model validation" do
       result = described_class.new.call(move:, params: { number: "A1" }, creator:)
 
@@ -76,6 +95,17 @@ RSpec.describe "Box number collisions (#1085)" do # rubocop:disable RSpec/Descri
       result = described_class.new.call(box: other, params: { number: "007" }, editor: creator)
 
       expect(result).to be_failure
+      expect(other.reload.number).to eq("8")
+    end
+
+    it "rejects renaming a box to \"+7\" when Box 7 exists (#1091)" do
+      create(:box, move:, number: "7")
+      other = create(:box, move:, number: "8")
+
+      result = described_class.new.call(box: other, params: { number: "+7" }, editor: creator)
+
+      expect(result).to be_failure
+      expect(result.failure[:number]).to be_present
       expect(other.reload.number).to eq("8")
     end
 
