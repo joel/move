@@ -355,7 +355,9 @@ RSpec.describe "Boxes" do
       end.not_to change(Box, :count)
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.body).to include("Number matches Box 007, which already exists in this Move")
+      expect(response.body).to include(
+        CGI.escapeHTML(I18n.t("activerecord.errors.models.box.attributes.number.duplicate_value", label: "007"))
+      )
     end
 
     it "persists a description submitted with the form" do
@@ -998,7 +1000,9 @@ RSpec.describe "Boxes" do
       patch move_box_path(move, box), params: { box: { number: "07" } }
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.body).to include("Number matches Box 007, which already exists in this Move")
+      expect(response.body).to include(
+        CGI.escapeHTML(I18n.t("activerecord.errors.models.box.attributes.number.duplicate_value", label: "007"))
+      )
       expect(box.reload.number).to eq("8")
     end
 

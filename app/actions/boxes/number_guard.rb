@@ -6,21 +6,33 @@ module Boxes
   # sort by `number::bigint`, so "7" and "007" would print two identical #007
   # QR labels; the model's string-uniqueness validator can't see that.
   #
-  # Call `guard_number!` inside the action's persistence transaction. It takes
-  # the Move row lock first (PARENT_ROW_LOCK, Move → Box order), so two
-  # concurrent creates/renumbers in one Move serialize here and can't both pass
-  # the check. Only kept boxes count (the default scope): a soft-deleted box's
-  # exact string stays reserved by the model validator, nothing more.
+  # `guard_number!` first normalises an integer number to its canonical form
+  # ("007" → "7"); every surface already displays the padded "Box 007". It
+  # then checks the value against every OTHER box in the Move, soft-deleted
+  # ones included: a discarded box keeps its number reserved (as the string
+  # validator and Create#next_number already do), so restoring it can never
+  # bring back a duplicate. Non-integer input is left untouched for the model's
+  # numericality validation.
   #
-  # RAISES ActiveRecord::RecordInvalid with a :number error on a collision, so
-  # the caller's existing RecordInvalid rescue turns it into Failure(errors).
+  # Call it inside the action's persistence transaction: it takes the Move row
+  # lock first (PARENT_ROW_LOCK, Move → Box order), so concurrent creates and
+  # renumbers in one Move serialize and can't both pass the check. RAISES
+  # ActiveRecord::RecordInvalid with a :number error on a collision, so the
+  # caller's existing RecordInvalid rescue turns it into Failure(errors).
   module NumberGuard
+    CANONICAL_INPUT = /\A\d+\z/
+
     private
 
     #: (untyped box) -> void
     def guard_number!(box)
       value = integer_number(box.number)
       return if value.nil?
+
+      box.number = value.to_s
+      # A re-pad of the box's own number ("7" → "007") normalises back to the
+      # stored value: nothing changes, so there is nothing to check.
+      return unless box.number_changed?
 
       lock_move_numbering(box.move_id)
       return unless number_taken?(box, value)
@@ -29,14 +41,16 @@ module Boxes
       raise ActiveRecord::RecordInvalid, box
     end
 
-    # nil for a blank, non-integer or out-of-range number — the model's
-    # numericality validation reports those, and the bigint cast below must
-    # never see them.
+    # nil for a blank, non-digit or out-of-range number: the model's
+    # numericality validation reports those, and neither the normalisation
+    # nor the bigint cast below may touch them.
 
     #: (untyped number) -> Integer?
     def integer_number(number)
-      value = Integer(number.to_s, 10, exception: false)
-      value if value&.between?(1, Box::MAX_NUMBER)
+      return unless number.to_s.match?(CANONICAL_INPUT)
+
+      value = number.to_s.to_i
+      value if value.between?(1, Box::MAX_NUMBER)
     end
 
     #: (untyped move_id) -> void
@@ -46,7 +60,7 @@ module Boxes
 
     #: (untyped box, Integer value) -> bool
     def number_taken?(box, value)
-      Box.where(move_id: box.move_id).where.not(id: box.id)
+      Box.with_discarded.where(move_id: box.move_id).where.not(id: box.id)
          .exists?(["number::bigint = ?", value])
     end
   end
