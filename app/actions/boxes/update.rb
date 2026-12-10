@@ -28,10 +28,14 @@ module Boxes
 
     # Room resolution and the box update share one transaction, so an invalid
     # box rolls back any room the name created (no orphan rooms on a failed edit).
+    # The Move row lock comes first, as in Boxes::Create (#1091): taking it after
+    # inserting a new room could deadlock against a Create adding the same room
+    # (rooms' unique name index vs the Move row).
 
     #: (untyped box, untyped params) -> Dry::Monads::Result[untyped, untyped]
     def persist(box, params)
       ActiveRecord::Base.transaction do
+        lock_move_numbering(box.move_id)
         attrs = params.slice(*ATTRS)
         attrs[:room] = find_or_create_room(box.move, params[:room_name]) if params[:room_name].present?
         box.assign_attributes(attrs)
