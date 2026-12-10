@@ -7,7 +7,9 @@ module Components
     # `from=search` (plus the query) or `from=find_list`; a box's review entry
     # tags a loose item `from=review` (#1078), which goes back to the box like
     # an untagged visit but also offers the walk's Next step
-    # (Components::Items::ReviewNext); any other or missing value falls back to
+    # (Components::Items::ReviewNext); the Move-wide review queue tags its loose
+    # item `from=review_queue` (#1082), which goes back to the queue and offers
+    # the same Next step; any other or missing value falls back to
     # the item's box. `origin_params` is the allow-list: it
     # keeps only those known shapes, and the item page threads its result through
     # its own forms and redirects so actions don't drop the context. The href is
@@ -18,9 +20,11 @@ module Components
       SEARCH = "search"
       FIND_LIST = "find_list"
       REVIEW = "review"
+      REVIEW_QUEUE = "review_queue"
 
       # The allow-listed origin as URL params: `{ from: "search", q: }`,
-      # `{ from: "find_list" }`, `{ from: "review" }`, or `{}` for anything else.
+      # `{ from: "find_list" }`, `{ from: "review" }`, `{ from: "review_queue" }`,
+      # or `{}` for anything else.
 
       #: (untyped from, untyped query) -> Hash[Symbol, String]
       def self.origin_params(from, query)
@@ -29,6 +33,7 @@ module Components
         when SEARCH then query.empty? ? {} : { from: SEARCH, q: query }
         when FIND_LIST then { from: FIND_LIST }
         when REVIEW then { from: REVIEW }
+        when REVIEW_QUEUE then { from: REVIEW_QUEUE }
         else {}
         end
       end
@@ -71,6 +76,8 @@ module Components
         when FIND_LIST
           [move_find_list_path(@move, anchor: self.class.find_list_anchor(@item)),
            I18n.t("items.show.back_to_find_list")]
+        when REVIEW_QUEUE
+          [move_review_path(@move), I18n.t("items.show.back_to_review_queue")]
         else
           [move_box_path(@move, @item.box), I18n.t("items.show.back")]
         end

@@ -259,7 +259,7 @@ class ItemsController < MoveScopedController
     return [] unless Components::Items::ReviewNext.applies?(back_origin, editable_move?)
 
     [turbo_stream.replace(Components::Items::ReviewNext::ID,
-                          view_context.render(Components::Items::ReviewNext.new(move: @move, item: item)))]
+                          view_context.render(Components::Items::ReviewNext.new(move: @move, item: item, origin: back_origin)))]
   end
 
   # The page the item was opened from (#960), allow-listed by Items::BackLink
