@@ -94,6 +94,18 @@ RSpec.describe "Item page Next step from the Move-wide review queue" do
     end
   end
 
+  it "shows the caught-up state even when the Move's loose items never had a photo" do
+    last = loose("Cable")
+
+    patch move_item_path(move, last, **origin), params: { item: { name: "Cable" } }
+    get move_review_path(move, **origin)
+
+    aggregate_failures do
+      expect(response.body).to include(I18n.t("review_queues.show.empty.caught_up_title"))
+      expect(response.body).not_to include(I18n.t("review_queues.show.empty.title"))
+    end
+  end
+
   it "renders the queue, not a redirect, when a photo is pending again" do
     media = create(:media, move:, box:)
     create(:item, move:, box:, source_media: media, review_state: "pending_review")

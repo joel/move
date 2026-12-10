@@ -37,7 +37,9 @@ class ReviewQueuesController < MoveScopedController
       pending_counts: queue.items.where(source_media_id: rows.map(&:id))
                            .group(:source_media_id).count,
       over_cap: over_cap,
-      had_reviewable: rows.any? || reviewable_photos_exist?,
+      # A loose item's Next (#1082) only arrives after reviewing, so it is
+      # "caught up" even on a Move whose loose items never had a photo.
+      had_reviewable: rows.any? || queue_continuation? || reviewable_photos_exist?,
       # Unreviewed items the photo walk can NOT resolve (photo-less, or moved
       # away from their photo's box — resolved on the item page instead, #146).
       # The caught-up empty state must not claim "everything reviewed" while
@@ -59,9 +61,10 @@ class ReviewQueuesController < MoveScopedController
   # pending again) the queue renders as usual.
 
   #: (untyped leftover_item) -> bool
-  def continue_to?(leftover_item)
-    !leftover_item.nil? && params[:from] == QUEUE_ORIGIN[:from] && editable_move?
-  end
+  def continue_to?(leftover_item) = !leftover_item.nil? && queue_continuation?
+
+  #: () -> bool
+  def queue_continuation? = params[:from] == QUEUE_ORIGIN[:from] && editable_move?
 
   # Splits the empty state: "all caught up" (the Move HAS review-walkable
   # photos, none pending) vs "no photos yet" (nothing ever produced an item).
