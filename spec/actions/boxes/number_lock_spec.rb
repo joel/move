@@ -118,11 +118,16 @@ RSpec.describe "Box numbering locks (#1091)" do # rubocop:disable RSpec/Describe
 
   # Last resort after a failure: a killed thread still runs its ensure blocks,
   # so its transaction rolls back and the connection returns to the pool.
+  # Reason: Thread#join re-raises the thread's own error. That error already
+  # surfaced through finish/await (or is about to), so swallowing it here keeps
+  # the original failure and lets the next thread be stopped too.
   def stop(thread)
     return if thread.join(wait_seconds)
 
     thread.kill
     thread.join(wait_seconds)
+  rescue StandardError
+    nil
   end
 
   def wait_for_lock_waiter(pid)
