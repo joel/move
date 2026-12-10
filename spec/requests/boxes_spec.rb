@@ -1023,7 +1023,7 @@ RSpec.describe "Boxes" do
       delete move_box_path(move, box)
 
       expect(response).to redirect_to(move_boxes_path(move))
-      expect(flash[:notice]).to eq(I18n.t("boxes.destroy.deleted", number: box.number))
+      expect(flash[:notice]).to eq(I18n.t("boxes.destroy.deleted", number: box.padded_number))
       expect(Box.find_by(id: box.id)).to be_nil           # gone from the default (kept) scope
       expect(Box.with_discarded.find(box.id)).to be_discarded
       expect(move.items.find_by(name: "Lamp")).to be_nil  # the item was discarded with it

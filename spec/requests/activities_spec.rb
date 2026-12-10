@@ -44,7 +44,7 @@ RSpec.describe "Activities" do
 
       get move_activity_path(move)
 
-      expect(response.body).to include("Box 7").and include(I18n.t("activities.restore.action"))
+      expect(response.body).to include("Box 007").and include(I18n.t("activities.restore.action"))
     end
 
     # #577 — a deleted photo (Media, now discardable) must name its subject (loaded
@@ -71,7 +71,7 @@ RSpec.describe "Activities" do
       get move_activity_path(move)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Box 7") # subject row still renders, named
+      expect(response.body).to include("Box 007") # subject row still renders, named
       expect(response.body).not_to include(I18n.t("activities.restore.action"))
     end
 
@@ -285,8 +285,8 @@ RSpec.describe "Activities" do
 
         get entry_href
 
-        expect(response.body).to include("Box 7").and include(I18n.t("activities.restore.action"))
-        expect(response.body).not_to include("Box 99") # newer than the entry: not on this page
+        expect(response.body).to include("Box 007").and include(I18n.t("activities.restore.action"))
+        expect(response.body).not_to include("Box 099") # newer than the entry: not on this page
       end
 
       it "refuses a photo restore the same way" do

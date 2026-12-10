@@ -153,7 +153,7 @@ RSpec.describe "Review conflict resolution" do
 
       expect { post keep_both_path, as: :turbo_stream }.not_to change(Item, :count)
       expect(response).to redirect_to(move_box_path(move, other))
-      expect(flash[:alert]).to eq(I18n.t("reviews.flash.conflict_photo_moved", number: other.number))
+      expect(flash[:alert]).to eq(I18n.t("reviews.flash.conflict_photo_moved", number: other.padded_number))
       expect(suggestion.reload.state).to eq("conflict")
     end
 

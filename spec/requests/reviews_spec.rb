@@ -632,7 +632,7 @@ RSpec.describe "Per-photo review" do
       expect(media.reload.box_id).to eq(target.id)
       expect(item.reload.box_id).to eq(target.id)
       expect(response).to redirect_to(move_box_path(move, target))
-      expect(flash[:notice]).to eq(I18n.t("reviews.flash.photo_moved", number: target.number))
+      expect(flash[:notice]).to eq(I18n.t("reviews.flash.photo_moved", number: target.padded_number))
       expect(flash[:action_href]).to be_nil
     end
 
@@ -689,7 +689,7 @@ RSpec.describe "Per-photo review" do
           expect(box.reload.status).to eq("unpacked")
           expect(target.reload.status).to eq("unpacking")
           expect(response).to redirect_to(move_box_path(move, target))
-          expect(flash[:notice]).to eq(I18n.t("reviews.flash.photo_moved_box_unpacked", number: "8", source: "3"))
+          expect(flash[:notice]).to eq(I18n.t("reviews.flash.photo_moved_box_unpacked", number: "008", source: "003"))
           expect(flash[:action_href]).to eq(move_box_path(move, box))
           expect(flash[:action_label]).to eq(I18n.t("reviews.flash.view_box"))
         end
@@ -703,7 +703,7 @@ RSpec.describe "Per-photo review" do
         patch move_box_review_move_photo_path(move, box, media), params: { target_box_id: target.id }
 
         expect(box.reload.status).to eq("unpacking")
-        expect(flash[:notice]).to eq(I18n.t("reviews.flash.photo_moved", number: "8"))
+        expect(flash[:notice]).to eq(I18n.t("reviews.flash.photo_moved", number: "008"))
         expect(flash[:action_href]).to be_nil
       end
 
@@ -805,7 +805,7 @@ RSpec.describe "Per-photo review" do
         patch move_box_review_move_photo_path(move, box, media), params: { target_box_id: target.id }
 
         expect(response).to redirect_to(move_box_path(move, elsewhere))
-        expect(flash[:alert]).to eq(I18n.t("reviews.flash.move_photo_errors.moved_elsewhere", number: "9"))
+        expect(flash[:alert]).to eq(I18n.t("reviews.flash.move_photo_errors.moved_elsewhere", number: "009"))
         follow_redirect!
         expect(response).to have_http_status(:ok)
       end
@@ -822,7 +822,7 @@ RSpec.describe "Per-photo review" do
 
         # Not the review URL under the old box: the photo isn't there (404).
         expect(response).to redirect_to(move_box_path(move, elsewhere))
-        expect(flash[:alert]).to eq(I18n.t("reviews.flash.move_photo_errors.moved_elsewhere", number: "9"))
+        expect(flash[:alert]).to eq(I18n.t("reviews.flash.move_photo_errors.moved_elsewhere", number: "009"))
         expect(media.reload.box_id).to eq(elsewhere.id)
       end
 
@@ -836,7 +836,7 @@ RSpec.describe "Per-photo review" do
         # Not the photo's review URL in `elsewhere`: that would embed an unlocked
         # read and 404 again if another move lands before the browser follows it.
         expect(response).to redirect_to(move_review_path(move))
-        expect(flash[:alert]).to eq(I18n.t("reviews.flash.move_photo_errors.moved_elsewhere", number: "9"))
+        expect(flash[:alert]).to eq(I18n.t("reviews.flash.move_photo_errors.moved_elsewhere", number: "009"))
         follow_redirect!
         expect(response).to have_http_status(:ok)
       end

@@ -85,13 +85,13 @@ class FindListsController < MoveScopedController
     # when one tap both opened and completed the box (one-item sealed box),
     # "unpacked" supersedes "opened" — one toast, the terminal fact.
     in Dry::Monads::Success({ completed_box: Box => box })
-      respond_with_box_toast(box, t("find_lists.flash.box_unpacked", number: box.number))
+      respond_with_box_toast(box, t("find_lists.flash.box_unpacked", number: box.padded_number))
     in Dry::Monads::Success({ opened_box: Box => box })
       # The opener can lose the completion race to a concurrent found (#756
       # R6) — derive the toast from the box's post-action reality, like every
       # other adapter: the terminal fact beats "opened".
-      message = box.reload.unpacked? ? t("find_lists.flash.box_unpacked", number: box.number) : t("find_lists.flash.box_opened", number: box.number)
-      respond_with_box_toast(box, message)
+      key = box.reload.unpacked? ? "find_lists.flash.box_unpacked" : "find_lists.flash.box_opened"
+      respond_with_box_toast(box, t(key, number: box.padded_number))
     else
       respond_to_found_toggle(result)
     end

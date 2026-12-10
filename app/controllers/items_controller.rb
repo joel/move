@@ -298,7 +298,7 @@ class ItemsController < MoveScopedController
       link_flash[:action_href] = move_box_path(@move, completed_box)
       link_flash[:action_label] = t(".view_box")
       respond_with_streams(presence_streams, redirect: item_path, toast: true) do
-        [:notice, t(".box_unpacked", number: completed_box.number)]
+        [:notice, t(".box_unpacked", number: completed_box.padded_number)]
       end
     else
       respond_with_streams(presence_streams, redirect: item_path, toast: true) { [:notice, t(".removed")] }
@@ -314,12 +314,12 @@ class ItemsController < MoveScopedController
 
   #: (untyped item, completed_source: untyped) -> untyped
   def moved_response(item, completed_source:)
-    number = item.box.number
+    number = item.box.padded_number
     return redirect_to(item_path, notice: t(".moved", number: number)) unless completed_source
 
     flash[:action_href] = move_box_path(@move, completed_source)
     flash[:action_label] = t(".view_box")
-    redirect_to item_path, notice: t(".moved_box_unpacked", number: number, source: completed_source.number)
+    redirect_to item_path, notice: t(".moved_box_unpacked", number: number, source: completed_source.padded_number)
   end
 
   # Streams for a presence flip (mark_removed / restore): the overlay badges (the
@@ -428,7 +428,7 @@ class ItemsController < MoveScopedController
   #: (untyped reason, untyped target) -> String
   def move_error(reason, target)
     case reason
-    when :box_unpacked then t("items.move.box_unpacked", number: target.number)
+    when :box_unpacked then t("items.move.box_unpacked", number: target.padded_number)
     when :removed then t("items.move.removed_item")
     when :same_box then t("items.move.same_box")
     when :cross_move, :box_missing then t("items.move.invalid")
