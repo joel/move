@@ -56,9 +56,12 @@ RSpec.describe "Box numbering locks (#1091)" do # rubocop:disable RSpec/Describe
   # and commits. Returns the action's result.
   def run_behind_move_lock(action, meanwhile:)
     release = Queue.new
-    holder = hold_move_lock(release, meanwhile)
-    acting, pid = start_action(action)
-    wait_for_lock_waiter(pid)
+    # Reason: each thread handle is assigned before its startup is awaited, so
+    # the ensure below can stop it even when that await times out.
+    holder, locked = hold_move_lock(release, meanwhile)
+    await(locked, holder, "the holder never took the Move row lock")
+    acting, pids = start_action(action)
+    wait_for_lock_waiter(await(pids, acting, "the action never started"))
     release << :commit
     finish(holder, "the lock holder")
     finish(acting, "the action").value
@@ -83,12 +86,11 @@ RSpec.describe "Box numbering locks (#1091)" do # rubocop:disable RSpec/Describe
       end
     end
     holder.report_on_exception = false
-    await(locked, holder, "the holder never took the Move row lock")
-    holder
+    [holder, locked]
   end
 
-  # Starts `action` on its own connection; returns the thread and that
-  # connection's backend pid, so the wait check looks at this connection only.
+  # Starts `action` on its own connection; returns the thread and a queue that
+  # receives that connection's backend pid, so the wait check looks at it only.
   def start_action(action)
     pids = Queue.new
     acting = Thread.new do
@@ -98,7 +100,7 @@ RSpec.describe "Box numbering locks (#1091)" do # rubocop:disable RSpec/Describe
       end
     end
     acting.report_on_exception = false
-    [acting, await(pids, acting, "the action never started")]
+    [acting, pids]
   end
 
   # Pops `queue` within wait_seconds; re-raises `thread`'s error if it died first.
