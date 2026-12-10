@@ -14,13 +14,18 @@ module Boxes
   # bring back a duplicate. Non-integer input is left untouched for the model's
   # numericality validation.
   #
+  # The guard reads every integer the model's numericality accepts (#1091): an
+  # optional leading "+" is dropped too ("+7" → "7"), so a sign can't slip a
+  # second #007 past the check. A "-" is left for the model to reject.
+  #
   # Call it inside the action's persistence transaction: it takes the Move row
   # lock first (PARENT_ROW_LOCK, Move → Box order), so concurrent creates and
-  # renumbers in one Move serialize and can't both pass the check. RAISES
+  # renumbers in one Move serialize and can't both pass the check. Create takes
+  # the same lock earlier, before picking the next number. RAISES
   # ActiveRecord::RecordInvalid with a :number error on a collision, so the
   # caller's existing RecordInvalid rescue turns it into Failure(errors).
   module NumberGuard
-    CANONICAL_INPUT = /\A\d+\z/
+    CANONICAL_INPUT = /\A\+?\d+\z/
 
     private
 
@@ -41,7 +46,7 @@ module Boxes
       raise ActiveRecord::RecordInvalid, box
     end
 
-    # nil for a blank, non-digit or out-of-range number: the model's
+    # nil for a blank, non-digit, negative or out-of-range number: the model's
     # numericality validation reports those, and neither the normalisation
     # nor the bigint cast below may touch them.
 
