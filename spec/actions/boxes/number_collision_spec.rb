@@ -57,8 +57,14 @@ RSpec.describe "Box number collisions (#1085)" do # rubocop:disable RSpec/Descri
       result = described_class.new.call(move:, params: { number: "+7" }, creator:)
 
       expect(result).to be_failure
-      expect(result.failure[:number]).to be_present
+      expect(result.failure.full_messages_for(:number)).to eq([message])
       expect(move.boxes.count).to eq(1)
+    end
+
+    it "stores \"+7\" as \"7\" when no Box 7 exists" do
+      box = described_class.new.call(move:, params: { number: "+7" }, creator:).value!
+
+      expect(box.reload.number).to eq("7")
     end
 
     it "still rejects \"-7\"" do
@@ -105,7 +111,7 @@ RSpec.describe "Box number collisions (#1085)" do # rubocop:disable RSpec/Descri
       result = described_class.new.call(box: other, params: { number: "+7" }, editor: creator)
 
       expect(result).to be_failure
-      expect(result.failure[:number]).to be_present
+      expect(result.failure.full_messages_for(:number)).to eq([message])
       expect(other.reload.number).to eq("8")
     end
 

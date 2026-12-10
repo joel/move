@@ -22,11 +22,14 @@ module Boxes
 
     # Room resolution and box creation share one transaction, so an invalid box
     # rolls back any room the name created (no orphan rooms on a failed create).
+    # The Move row lock comes first (#1091): next_number must read MAX under it,
+    # or two concurrent Add box requests both pick N+1 and the second fails.
 
     #: (untyped move, untyped params) -> Dry::Monads::Result[untyped, untyped]
     def persist(move, params)
       box = nil
       ActiveRecord::Base.transaction do
+        lock_move_numbering(move.id)
         room = find_or_create_room(move, params[:room_name])
         built = move.boxes.new(
           number: params[:number].presence || next_number(move),
