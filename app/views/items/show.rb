@@ -187,13 +187,14 @@ module Views
         end
       end
 
-      # The review walk's Next step (#1078), on a visit from a box's review entry.
+      # The review walk's Next step (#1078), on a visit from a box's review entry
+      # or the Move-wide review queue (#1082).
 
       #: () -> untyped
       def review_next
         return unless Components::Items::ReviewNext.applies?(@origin, @editable)
 
-        render Components::Items::ReviewNext.new(move: @move, item: @item)
+        render Components::Items::ReviewNext.new(move: @move, item: @item, origin: @origin)
       end
 
       # Read-only detail for viewers / archived Moves: the item name, rendered as

@@ -124,14 +124,21 @@ module Views
       # The forward path out of a caught-up queue that still counts loose items
       # (#1077, UX rule 1): open the oldest on its item page. Only an editor of
       # a writable Move is invited to review it; others just view it (#1072).
+      # The editor's link is tagged `from=review_queue` (#1082) so the item page
+      # offers a Next step back through the queue once the item is confirmed.
 
       #: () -> untyped
       def leftover_action
         key = @editable ? "review_leftover" : "view_leftover"
         render Components::Ui::Button.new(
           label: I18n.t("review_queues.show.empty.#{key}"),
-          href: move_item_path(@move, @leftover_item)
+          href: move_item_path(@move, @leftover_item, **leftover_origin)
         )
+      end
+
+      #: () -> Hash[Symbol, String]
+      def leftover_origin
+        @editable ? { from: Components::Items::BackLink::REVIEW_QUEUE } : {}
       end
 
       # "Every detected item has been reviewed" would lie while photo-less /

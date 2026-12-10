@@ -110,7 +110,7 @@ RSpec.describe "ReviewQueues" do
     describe "caught-up state with loose pending items (#1077)" do
       let(:box) { create(:box, move:, number: "1") }
 
-      def item_link(item) = %(href="#{move_item_path(move, item)}")
+      def item_link(item, **origin) = %(href="#{move_item_path(move, item, **origin)}")
 
       it "opens the oldest loose pending item, matching the box entry's order" do
         media = create(:media, move:, box:)
@@ -122,8 +122,8 @@ RSpec.describe "ReviewQueues" do
 
         aggregate_failures do
           expect(response.body).to include(I18n.t("review_queues.show.empty.review_leftover"))
-          expect(response.body).to include(item_link(oldest))
-          expect(response.body).not_to include(item_link(newer))
+          expect(response.body).to include(item_link(oldest, from: "review_queue"))
+          expect(response.body).not_to include(item_link(newer, from: "review_queue"))
           expect(response.body).to include(I18n.t("review_queues.show.empty.caught_up_leftover", count: 2))
         end
       end
