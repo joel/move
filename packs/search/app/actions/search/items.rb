@@ -39,7 +39,8 @@ module Search
 
     #: (move: untyped, query: untyped, ?include_hidden: bool, ?embedder: untyped) -> Dry::Monads::Result[untyped, untyped]
     def call(move:, query:, include_hidden: false, embedder: nil)
-      q = query.to_s.strip
+      # Reason: Postgres text cannot hold U+0000, so a NUL in a bind raises (#1101).
+      q = query.to_s.delete("\u0000").strip
       return Success([]) if q.blank?
 
       # Embed the query with this Move's own provider (#232) so the query vector

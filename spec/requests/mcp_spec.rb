@@ -136,6 +136,17 @@ RSpec.describe "MCP endpoint" do
 
       expect(results.pluck("name", "review_state")).to eq([["Electric kettle", "pending_review"]])
     end
+
+    it "returns a normal data response for a query containing a NUL byte (#1101)" do
+      box = create(:box, move:, number: 4)
+      item = create(:item, move:, box:, name: "Electric kettle")
+      Search::RefreshDocument.new.call(item:)
+
+      body = tool_call("search_items", { query: "ket\u0000tle" })
+
+      expect(body.dig("result", "isError")).not_to be(true)
+      expect(structured(body)["results"].pluck("name")).to eq(["Electric kettle"])
+    end
   end
 
   describe "get_box_contents" do

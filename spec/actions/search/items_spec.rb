@@ -28,6 +28,22 @@ RSpec.describe Search::Items do
     expect(described_class.new.call(move:, query: "   ").value!).to eq([])
   end
 
+  describe "NUL bytes in the query (#1101)" do
+    it "returns empty for a query of only NULs and whitespace" do
+      expect(described_class.new.call(move:, query: "\u0000 \u0000").value!).to eq([])
+    end
+
+    it "ignores a trailing NUL and still finds the item" do
+      hit = index(confirmed("Desk lamp"))
+      expect(described_class.new.call(move:, query: "lamp\u0000").value!.map(&:item)).to include(hit)
+    end
+
+    it "ignores an interior NUL instead of raising" do
+      hit = index(confirmed("Desk lamp"))
+      expect(described_class.new.call(move:, query: "la\u0000mp").value!.map(&:item)).to include(hit)
+    end
+  end
+
   describe "exact + lexical" do
     it "finds by exact name, ranks it first, and carries box + room context" do
       hit = index(confirmed("Cast iron skillet"))
