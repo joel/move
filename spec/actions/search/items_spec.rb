@@ -163,4 +163,48 @@ RSpec.describe Search::Items do
     results = described_class.new.call(move:, query: "skillet").value!.map(&:item)
     expect(results).to contain_exactly(mine)
   end
+
+  # #1096 — labels, lists and toasts print the padded number ("Box 007"), so
+  # that is what a user types; the index holds the raw number. The box is
+  # matched numerically, and "Box 7" must not exact-boost Box 70..79.
+  describe "box references (#1096)" do
+    let!(:lamp) { index(create(:item, :confirmed, move:, box: create(:box, move:, number: "7"), name: "Desk lamp")) }
+    let!(:hose) { index(create(:item, :confirmed, move:, box: create(:box, move:, number: "70"), name: "Garden hose")) }
+
+    def search(query) = described_class.new.call(move:, query:).value!
+
+    def exact_items(query) = search(query).select { |r| r.matched_on == :exact }.map(&:item)
+
+    it "finds a box's items by its printed label \"Box 007\"" do
+      expect(search("Box 007").first&.item).to eq(lamp)
+      expect(exact_items("Box 007")).to eq([lamp])
+    end
+
+    it "finds the same box for \"Box 7\" without boosting Box 70's items" do
+      expect(search("Box 7").first&.item).to eq(lamp)
+      expect(exact_items("Box 7")).to eq([lamp])
+    end
+
+    it "accepts \"#007\", \"box #7\" and a bare number" do
+      %w[#007 7 007].push("box #7", "lamp in box 7").each do |query|
+        expect(exact_items(query)).to eq([lamp]), "query #{query.inspect}"
+      end
+      expect(exact_items("Box 70")).to eq([hose])
+    end
+
+    it "leaves a non-box query unchanged" do
+      expect(search("Garden hose").map(&:item)).to eq([hose])
+      expect(exact_items("Garden hose")).to eq([hose])
+      expect(exact_items("lamp 7up")).to be_empty
+    end
+
+    it "treats regex metacharacters in the query literally for the exact boost" do
+      hit = index(confirmed("Drill bits (1/2\") set"))
+      index(confirmed("Drill bits 12 set"))
+
+      results = search("bits (1/2\")")
+      expect(results.first&.item).to eq(hit)
+      expect(results.select { |r| r.matched_on == :exact }.map(&:item)).to eq([hit])
+    end
+  end
 end
