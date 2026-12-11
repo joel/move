@@ -96,7 +96,10 @@ class BoxStepsController < MoveScopedController
 
   #: (untyped skipped) -> untyped
   def skipped_numbers(skipped)
-    shown = skipped.first(MAX_SKIPPED_NUMBERS).pluck(:number).join(", ")
+    # Printed labels ("005"), as every list and label shows them (#1095);
+    # distinct_padded_labels keeps a legacy "7"/"007" pair distinguishable.
+    numbers = skipped.first(MAX_SKIPPED_NUMBERS).each_with_index.map { |entry, i| [i, entry[:number]] }
+    shown = Box.distinct_padded_labels(numbers).values.join(", ")
     remainder = skipped.size - MAX_SKIPPED_NUMBERS
     return shown unless remainder.positive?
 
