@@ -44,10 +44,12 @@ class ReviewsController < MoveScopedController
   #: () -> untyped
   def index
     media = first_unreviewed_media
-    loose = media ? nil : @box.items.unreviewed_outside(review_media.map(&:id)).ordered.first
-    return redirect_to(move_item_path(@move, loose), alert: t("reviews.flash.loose_item")) if loose
+    return redirect_to(loose_item_path, **loose_item_flash) if !media && loose_item
 
-    return redirect_to(move_box_path(@move, @box), notice: t("reviews.flash.nothing")) unless media ||= review_media.first
+    # A review-walk continuation (#1078, the loose item's Next) ends at the box
+    # once nothing is pending, rather than reopening an already-reviewed photo.
+    media ||= review_media.first unless params[:from] == Components::Items::BackLink::REVIEW
+    return redirect_to(move_box_path(@move, @box), notice: t("reviews.flash.nothing")) unless media
 
     redirect_to move_box_review_photo_path(@move, @box, media)
   end
@@ -84,7 +86,7 @@ class ReviewsController < MoveScopedController
   def mark_reviewed
     case Reviews::MarkPhotoReviewed.new.call(media: @media, actor: current_user)
     in Dry::Monads::Success(_)
-      redirect_to after_mark_path, notice: t("reviews.flash.photo_marked")
+      redirect_to after_mark_path, **after_mark_flash
     in Dry::Monads::Failure(_)
       redirect_to move_box_review_photo_path(@move, @box, @media, **queue_query),
                   alert: t("reviews.flash.mark_failed")
@@ -302,18 +304,14 @@ class ReviewsController < MoveScopedController
   # Reviews::PendingPhotos, symmetric with queue_next_media's `.first`.
 
   #: () -> untyped
-  def queue_prev_media
-    backward_scope(pending_remaining).last
-  end
+  def queue_prev_media = backward_scope(pending_remaining).last
 
   # Whether this photo still holds anything MarkPhotoReviewed would confirm —
   # exactly the action's scope. Editability gates separately (the component),
   # so this flag means what it says on read-only walks too.
 
   #: () -> bool
-  def pending_review?
-    @box.items.unreviewed.exists?(source_media_id: @media.id)
-  end
+  def pending_review? = @box.items.unreviewed.exists?(source_media_id: @media.id)
 
   # Pure-navigation href for a walk photo — the shared grammar under both the
   # advance controls and the nav arrows (#699): queue mode crosses boxes to the
@@ -329,26 +327,58 @@ class ReviewsController < MoveScopedController
   end
 
   # The single home of the walk's URL grammar (#660): where an advance lands —
-  # the next photo via nav_href_for, else the finish target (queue page / box
-  # page). The rendered Ignore/Next link and the post-mark redirect both come
-  # through here so the two can never drift.
+  # the next photo via nav_href_for, else the finish target. The rendered
+  # Ignore/Next link and the post-mark redirect both come through here so the
+  # two can never drift.
 
   #: (untyped next_media) -> String
-  def advance_href_for(next_media)
-    nav_href_for(next_media) || (queue_mode? ? move_review_path(@move) : move_box_path(@move, @box))
-  end
+  def advance_href_for(next_media) = nav_href_for(next_media) || finish_href
+
+  # Where the walk ends: the queue page in queue mode; in box mode the first
+  # pending item no box photo backs (#1067 — the same item the entry routes to,
+  # #1061), else the box page.
 
   #: () -> String
-  def mark_href
-    move_box_review_mark_reviewed_path(@move, @box, @media, **queue_query)
-  end
+  def finish_href = queue_mode? ? move_review_path(@move) : (loose_item_path || move_box_path(@move, @box))
+
+  # The loose item's page, tagged as a review-walk visit (#1078) so it offers
+  # the Next step back to this box's review entry once the item is confirmed.
+
+  #: () -> String?
+  def loose_item_path = loose_item && move_item_path(@move, loose_item, from: Components::Items::BackLink::REVIEW)
+
+  # The first unreviewed in-box item the photo walk can't reach (photo-less, or
+  # moved in with a foreign source photo) — resolved on its detail page.
+
+  #: () -> untyped
+  def loose_item = @loose_item ||= @box.items.unreviewed_outside(review_media.map(&:id)).ordered.first
+
+  # The loose-item alert asks the user to confirm or rename it; a viewer or an
+  # archived Move gets the item page read-only, so tell them only why (#1069).
+
+  #: () -> Hash[Symbol, String]
+  def loose_item_flash = editable_move? ? { alert: t("reviews.flash.loose_item") } : { notice: t("reviews.flash.loose_item_read_only") }
+
+  #: () -> String
+  def mark_href = move_box_review_mark_reviewed_path(@move, @box, @media, **queue_query)
 
   # Post-mark landing: recompute next (in queue mode the current photo just left
   # the pending set) and reuse the shared URL grammar.
 
   #: () -> String
-  def after_mark_path
-    advance_href_for(queue_mode? ? queue_next_media : next_after(@media, review_media))
+  def after_mark_path = advance_href_for(after_mark_next)
+
+  #: () -> untyped
+  def after_mark_next = queue_mode? ? queue_next_media : next_after(@media, review_media)
+
+  # Landing on a loose item explains why (the entry's #1061 alert); otherwise
+  # the walk's plain confirmation.
+
+  #: () -> Hash[Symbol, String]
+  def after_mark_flash
+    return { alert: t("reviews.flash.loose_item") } if !queue_mode? && after_mark_next.nil? && loose_item
+
+    { notice: t("reviews.flash.photo_marked") }
   end
 
   #: (untyped reason) -> String

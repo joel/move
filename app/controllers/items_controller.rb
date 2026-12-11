@@ -80,7 +80,7 @@ class ItemsController < MoveScopedController
         # and the "Confirm item" button (#375) has nothing left to confirm.
         format.turbo_stream do
           render turbo_stream: [save_status_stream(:saved), state_badge_stream(item),
-                                turbo_stream.remove(Views::Items::Show::CONFIRM_ID)]
+                                turbo_stream.remove(Views::Items::Show::CONFIRM_ID), *review_next_stream(item)]
         end
         format.html { redirect_to move_item_path(@move, item, **back_origin), notice: t(".updated", name: item.name) }
       end
@@ -251,6 +251,17 @@ class ItemsController < MoveScopedController
     )
   end
 
+  # On a review-walk visit (#1078) the confirming save reveals the walk's Next
+  # step in place of the removed Confirm button; no stream on any other visit.
+
+  #: (untyped item) -> Array[untyped]
+  def review_next_stream(item)
+    return [] unless Components::Items::ReviewNext.applies?(back_origin, editable_move?)
+
+    [turbo_stream.replace(Components::Items::ReviewNext::ID,
+                          view_context.render(Components::Items::ReviewNext.new(move: @move, item: item, origin: back_origin)))]
+  end
+
   # The page the item was opened from (#960), allow-listed by Items::BackLink
   # (never a URL). Threaded through the item page's forms and every redirect
   # back to it, so an action doesn't reset the back link to the box.
@@ -287,7 +298,7 @@ class ItemsController < MoveScopedController
       link_flash[:action_href] = move_box_path(@move, completed_box)
       link_flash[:action_label] = t(".view_box")
       respond_with_streams(presence_streams, redirect: item_path, toast: true) do
-        [:notice, t(".box_unpacked", number: completed_box.number)]
+        [:notice, t(".box_unpacked", number: completed_box.padded_number)]
       end
     else
       respond_with_streams(presence_streams, redirect: item_path, toast: true) { [:notice, t(".removed")] }
@@ -303,12 +314,12 @@ class ItemsController < MoveScopedController
 
   #: (untyped item, completed_source: untyped) -> untyped
   def moved_response(item, completed_source:)
-    number = item.box.number
+    number = item.box.padded_number
     return redirect_to(item_path, notice: t(".moved", number: number)) unless completed_source
 
     flash[:action_href] = move_box_path(@move, completed_source)
     flash[:action_label] = t(".view_box")
-    redirect_to item_path, notice: t(".moved_box_unpacked", number: number, source: completed_source.number)
+    redirect_to item_path, notice: t(".moved_box_unpacked", number: number, source: completed_source.padded_number)
   end
 
   # Streams for a presence flip (mark_removed / restore): the overlay badges (the
@@ -377,9 +388,7 @@ class ItemsController < MoveScopedController
   # resolve is treated as a pure add. Mirrors Items::CreateManual#ensure_open.
 
   #: () -> bool
-  def pure_add_closed?
-    source_media.nil? && !@box.capturable?
-  end
+  def pure_add_closed? = source_media.nil? && !@box.capturable?
 
   # Recovery flow: a manual add launched from an orphaned photo carries the photo
   # id (query param on `new`, hidden field on `create`) so the item attaches to it.
@@ -419,7 +428,7 @@ class ItemsController < MoveScopedController
   #: (untyped reason, untyped target) -> String
   def move_error(reason, target)
     case reason
-    when :box_unpacked then t("items.move.box_unpacked", number: target.number)
+    when :box_unpacked then t("items.move.box_unpacked", number: target.padded_number)
     when :removed then t("items.move.removed_item")
     when :same_box then t("items.move.same_box")
     when :cross_move, :box_missing then t("items.move.invalid")
@@ -431,7 +440,5 @@ class ItemsController < MoveScopedController
   def item_params = item_attributes.to_h.symbolize_keys
 
   #: () -> untyped
-  def item_attributes
-    params.expect(item: [:name])
-  end
+  def item_attributes = params.expect(item: [:name])
 end

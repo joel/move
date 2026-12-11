@@ -4,15 +4,15 @@ module Components
   # B1 — the permanent "review items" badge above the box gallery, linking into the
   # C2 per-photo review walk. Sage (success) once every item is reviewed, tertiary
   # (the app-wide pending_review colour) while items still await review. Rendered
-  # only when the box has a review-walkable photo (BoxesController#show computes
-  # that as `reviewable`), so the access stays permanent rather than vanishing the
-  # moment the last item is confirmed.
+  # inside Components::Boxes::ReviewBanner whenever the box is reviewable
+  # (BoxReviewEntry: a review-walkable photo or a pending item), so the access
+  # stays permanent rather than vanishing the moment the last item is confirmed.
   class BoxReviewBadge < Components::Base
     REVIEWED_TINT = "bg-accent-sage/15 text-accent-sage hover:bg-accent-sage/25"
     PENDING_TINT = "bg-tertiary/15 text-tertiary hover:bg-tertiary/25"
 
-    # Stable target: unreviewed counts only in-box items, so the B1 unpacking
-    # toggles (#727) re-stream this badge alongside the card they touched.
+    # The badge's own id (specs, review entry); the unpacking toggles re-stream
+    # its always-rendered slot, Components::Boxes::ReviewBanner::ID (#1074).
     ID = "box-review-badge"
 
     #: (move: untyped, box: untyped, pending_count: untyped) -> void

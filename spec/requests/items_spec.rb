@@ -388,6 +388,26 @@ RSpec.describe "Items" do
 
       expect(response.body).not_to include('name="target_box_id"')
     end
+
+    # #1076: boxes "1" and "01" both pad to "001" — the options must stay
+    # distinguishable (open and disabled unpacked alike).
+    it "keeps boxes numbered \"1\" and \"01\" distinguishable" do
+      one = create(:box, move:, number: "1")
+      zero_one = create(:box, move:, number: "01")
+      unpacked_one = create(:box, move:, status: "unpacked", number: "2")
+      unpacked_zero_two = create(:box, move:, status: "unpacked", number: "02")
+      item = create(:item, :manual, move:, box:)
+
+      get move_item_path(move, item)
+
+      options = response.parsed_body.css("select[name=target_box_id] option")
+      labels = options.to_h { |o| [o["value"], o.text.strip] }
+      aggregate_failures do
+        expect(labels.values.uniq.size).to eq(labels.size)
+        expect(labels[one.id]).not_to eq(labels[zero_one.id])
+        expect(labels[unpacked_one.id]).not_to eq(labels[unpacked_zero_two.id])
+      end
+    end
   end
 
   describe "PATCH /moves/:move_id/items/:id/move" do
@@ -413,7 +433,7 @@ RSpec.describe "Items" do
         expect(source.reload.status).to eq("unpacked")
         expect(target.reload.status).to eq("unpacking")
         expect(response.body)
-          .to include(I18n.t("items.move.moved_box_unpacked", number: "8", source: "3"))
+          .to include(I18n.t("items.move.moved_box_unpacked", number: "008", source: "003"))
           .and include(I18n.t("items.move.view_box"))
           .and include(move_box_path(move, source))
       end
@@ -435,7 +455,7 @@ RSpec.describe "Items" do
       follow_redirect!
 
       expect(response.body)
-        .to include(I18n.t("items.move.moved_box_unpacked", number: "8", source: "4"))
+        .to include(I18n.t("items.move.moved_box_unpacked", number: "008", source: "004"))
         .and include(move_box_path(move, left))
     end
 
@@ -450,7 +470,7 @@ RSpec.describe "Items" do
 
       aggregate_failures do
         expect(source.reload.status).to eq("unpacking")
-        expect(response.body).to include(I18n.t("items.move.moved", number: "8"))
+        expect(response.body).to include(I18n.t("items.move.moved", number: "008"))
         expect(response.body).not_to include(I18n.t("items.move.view_box"))
       end
     end
@@ -464,13 +484,13 @@ RSpec.describe "Items" do
 
       aggregate_failures do
         expect(response).to redirect_to(move_item_path(move, item))
-        expect(flash[:alert]).to eq(I18n.t("items.move.box_unpacked", number: "8"))
+        expect(flash[:alert]).to eq(I18n.t("items.move.box_unpacked", number: "008"))
         expect(item.reload.box).to eq(source)
         expect(item.presence_state).to eq("in_box")
         expect(source.reload.status).to eq("unpacking") # the refusal completes nothing
       end
       follow_redirect!
-      expect(response.body).to include(I18n.t("items.move.box_unpacked", number: "8"))
+      expect(response.body).to include(I18n.t("items.move.box_unpacked", number: "008"))
     end
 
     it "does not claim a completion when the emptied source box is still packing" do
@@ -483,7 +503,7 @@ RSpec.describe "Items" do
 
       aggregate_failures do
         expect(source.reload.status).to eq("packing")
-        expect(response.body).to include(I18n.t("items.move.moved", number: "8"))
+        expect(response.body).to include(I18n.t("items.move.moved", number: "008"))
       end
     end
   end
@@ -572,7 +592,7 @@ RSpec.describe "Items" do
         expect(box.reload.status).to eq("unpacked")
         expect(response.body)
           .to include(%(action="replace" target="#{Components::Items::StateBadges::ID}"))
-          .and include(I18n.t("items.mark_removed.box_unpacked", number: "7"))
+          .and include(I18n.t("items.mark_removed.box_unpacked", number: "007"))
           .and include(I18n.t("items.mark_removed.view_box"))
           .and include(move_box_path(move, box))
         expect(response.body).not_to include(I18n.t("items.mark_removed.removed"))
@@ -617,7 +637,7 @@ RSpec.describe "Items" do
 
       patch mark_removed_move_item_path(move, item), as: :turbo_stream
 
-      expect(response.body).to include(I18n.t("items.mark_removed.box_unpacked", number: "7"))
+      expect(response.body).to include(I18n.t("items.mark_removed.box_unpacked", number: "007"))
       expect(response.body).not_to include(I18n.t("items.mark_removed.removed"))
     end
 
@@ -629,7 +649,7 @@ RSpec.describe "Items" do
       follow_redirect!
 
       expect(response.body)
-        .to include(I18n.t("items.mark_removed.box_unpacked", number: "7"))
+        .to include(I18n.t("items.mark_removed.box_unpacked", number: "007"))
         .and include(I18n.t("items.mark_removed.view_box"))
     end
 

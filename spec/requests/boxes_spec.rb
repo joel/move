@@ -346,6 +346,20 @@ RSpec.describe "Boxes" do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
+    # #1085 — "007" beside Box 7 would print a second #007 label.
+    it "re-renders the form with a clear error for a number matching an existing box" do
+      create(:box, move:, number: "7")
+
+      expect do
+        post move_boxes_path(move), params: { box: { number: "007" } }
+      end.not_to change(Box, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include(
+        CGI.escapeHTML(I18n.t("activerecord.errors.models.box.attributes.number.duplicate_value", label: "007"))
+      )
+    end
+
     it "persists a description submitted with the form" do
       post move_boxes_path(move), params: { box: { room_name: "Kitchen", description: "Pots and pans" } }
 
@@ -979,6 +993,19 @@ RSpec.describe "Boxes" do
       expect(box.reload.number).to eq("1")
     end
 
+    it "re-renders the form with a clear error when renumbering onto an existing box (#1085)" do
+      create(:box, move:, number: "7")
+      box = create(:box, move:, number: "8")
+
+      patch move_box_path(move, box), params: { box: { number: "07" } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include(
+        CGI.escapeHTML(I18n.t("activerecord.errors.models.box.attributes.number.duplicate_value", label: "007"))
+      )
+      expect(box.reload.number).to eq("8")
+    end
+
     it "updates the description" do
       box = create(:box, move:, number: "1", description: "Old")
 
@@ -996,7 +1023,7 @@ RSpec.describe "Boxes" do
       delete move_box_path(move, box)
 
       expect(response).to redirect_to(move_boxes_path(move))
-      expect(flash[:notice]).to eq(I18n.t("boxes.destroy.deleted", number: box.number))
+      expect(flash[:notice]).to eq(I18n.t("boxes.destroy.deleted", number: box.padded_number))
       expect(Box.find_by(id: box.id)).to be_nil           # gone from the default (kept) scope
       expect(Box.with_discarded.find(box.id)).to be_discarded
       expect(move.items.find_by(name: "Lamp")).to be_nil  # the item was discarded with it

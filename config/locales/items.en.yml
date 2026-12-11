@@ -22,9 +22,12 @@ en:
       back: "Back to box"
       back_to_results: "Back to results"
       back_to_find_list: "Back to find list"
+      back_to_review_queue: "Back to review"
       save: "Save Changes"
       # #375 — confirm a pending item as is, without renaming it.
       confirm: "Confirm item"
+      # #1078 — on a loose item reached from a box's review entry: continue the walk.
+      review_next: "Next"
       saved: "Saved"
       save_failed: "Couldn’t save"
       move: "Move"

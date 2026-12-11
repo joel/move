@@ -17,6 +17,35 @@ RSpec.describe Vocabularies::Remove do
     expect(box.reload.room_id).to be_nil
   end
 
+  # #1084: Box's default_scope hides discarded rows, so `dependent: :nullify`
+  # skips a soft-deleted box and the plain FK then blocks the room DELETE.
+  it "removes a room still referenced by a soft-deleted box (box comes back roomless)" do
+    room = create(:room, move:)
+    kept = create(:box, move:, room:)
+    discarded = create(:box, move:, room:)
+    discarded.discard!
+
+    result = described_class.new.call(record: room, vocabulary:, actor:)
+
+    expect(result).to be_success
+    expect(result.value!).to eq(1) # only the visible box counts
+    expect(Room.exists?(room.id)).to be(false)
+    expect(kept.reload.room_id).to be_nil
+    expect(Box.with_discarded.find(discarded.id).room_id).to be_nil
+  end
+
+  it "lets a soft-deleted box be restored, roomless, after its room was removed" do
+    room = create(:room, move:)
+    box = create(:box, move:, room:)
+    Boxes::Delete.new.call(box:, actor:)
+    described_class.new.call(record: room, vocabulary:, actor:)
+
+    restored = Boxes::Restore.new.call(box: Box.with_discarded.find(box.id), actor:)
+
+    expect(restored).to be_success
+    expect(Box.find(box.id)).to have_attributes(room_id: nil, discarded_at: nil)
+  end
+
   it "reports a zero detached count for an unused value" do
     room = create(:room, move:)
 
