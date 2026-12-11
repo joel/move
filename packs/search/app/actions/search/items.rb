@@ -34,6 +34,9 @@ module Search
     BOX_HIT_SQL = "COALESCE(CASE WHEN boxes.number ~ '^[0-9]{1,18}$' " \
                   "THEN CAST(boxes.number AS bigint) = CAST(:box AS bigint) END, FALSE)"
 
+    # The query as a literal substring of the item's text or name.
+    EXACT_TEXT_SQL = "(item_search_documents.search_text ~* :exact OR items.name ~* :exact)"
+
     #: (move: untyped, query: untyped, ?include_hidden: bool, ?embedder: untyped) -> Dry::Monads::Result[untyped, untyped]
     def call(move:, query:, include_hidden: false, embedder: nil)
       q = query.to_s.strip
@@ -95,8 +98,7 @@ module Search
       # fuzzy recall on the most important field, e.g. "blow dryer" ~ "Hair dryer".
       name = "similarity(items.name, :q)"
       semantic = vector ? semantic_score_sql : "0.0"
-      exact = "(CASE WHEN item_search_documents.search_text ~* :exact OR items.name ~* :exact " \
-              "OR #{BOX_HIT_SQL} THEN 1 ELSE 0 END)"
+      boost = "(CASE WHEN #{EXACT_TEXT_SQL} OR #{BOX_HIT_SQL} THEN 1 ELSE 0 END)"
       <<~SQL.squish
         items.*,
         boxes.number AS result_box_number,
@@ -104,11 +106,24 @@ module Search
         #{lexical} AS lexical_score,
         GREATEST(#{trigram}, #{name}) AS trigram_score,
         #{semantic} AS semantic_score,
-        #{exact} AS exact_hit,
+        #{exact_hit_sql} AS exact_hit,
         (#{lexical} * #{WEIGHTS[:lexical]} + #{trigram} * #{WEIGHTS[:trigram]}
          + #{name} * #{WEIGHTS[:name]} + #{semantic} * #{WEIGHTS[:semantic]}
-         + #{exact} * #{WEIGHTS[:exact]}) AS score
+         + #{boost} * #{WEIGHTS[:exact]}) AS score
       SQL
+    end
+
+    # The "Exact match" badge (#1099). Every item of the referenced box keeps the
+    # exact boost in the score, but is only badged when the rest of the query
+    # (the words around the box reference, :rest) also matches it, or when
+    # nothing but the box reference and stopwords is left ("Box 007", "in box 7").
+    # numnode() is 0 for a blank or stopword-only tsquery.
+
+    #: () -> String
+    def exact_hit_sql
+      rest = "plainto_tsquery('english', :rest)"
+      "(CASE WHEN #{EXACT_TEXT_SQL} OR (#{BOX_HIT_SQL} AND (numnode(#{rest}) = 0 " \
+        "OR item_search_documents.search_tsvector @@ #{rest})) THEN 1 ELSE 0 END)"
     end
 
     #: (untyped vector) -> String
@@ -149,7 +164,7 @@ module Search
 
     #: (untyped query, untyped vector, untyped model) -> Hash[Symbol, untyped]
     def binds(query, vector, model)
-      h = { q: query, exact: exact_pattern(query), box: box_reference(query) }
+      h = { q: query, exact: exact_pattern(query), box: box_reference(query), rest: rest_of(query) }
       if vector
         h[:vec] = "[#{vector.map { |f| f.to_f.round(8) }.join(",")}]"
         h[:model] = model
@@ -173,6 +188,13 @@ module Search
     #: (String query) -> Integer?
     def box_reference(query)
       query[BOX_REFERENCE, "n"]&.to_i
+    end
+
+    # The query without its box reference: "microscope in box 7" -> "microscope in".
+
+    #: (String query) -> String
+    def rest_of(query)
+      query.sub(BOX_REFERENCE, " ").squish
     end
 
     #: (untyped record) -> untyped
