@@ -16,6 +16,35 @@ RSpec.describe "Searches" do
   end
 
   describe "GET /moves/:move_id/search" do
+    it "does not 500 on a query containing a NUL byte (#1101)" do
+      box = create(:box, move:, number: "5")
+      create(:item, :confirmed, move:, box:, name: "Desk lamp")
+      index_all
+
+      get "#{move_search_path(move)}?q=la%00mp"
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Desk lamp")
+    end
+
+    it "does not 500 on the reported trailing-NUL URL (#1101)" do
+      box = create(:box, move:, number: "5")
+      create(:item, :confirmed, move:, box:, name: "Desk lamp")
+      index_all
+
+      get "#{move_search_path(move)}?q=lamp%00"
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Desk lamp")
+    end
+
+    it "shows the no-results state for a NUL-only query (#1101)" do
+      get "#{move_search_path(move)}?q=%00%00"
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(I18n.t("searches.hint"))
+    end
+
     it "renders the search hero + example hints with no query" do
       get move_search_path(move)
 

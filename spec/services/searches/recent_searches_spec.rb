@@ -27,6 +27,14 @@ RSpec.describe Searches::RecentSearches do
     expect(recent.list).to eq(["skillet"])
   end
 
+  it "never stores a NUL byte, and ignores a NUL-only query (#1101)" do
+    recent.record("\u0000 \u0000")
+    expect(recent.list).to eq([])
+
+    recent.record("la\u0000mp")
+    expect(recent.list).to eq(["lamp"])
+  end
+
   it "dedupes case-insensitively, keeping the freshest casing at the front" do
     recent.record("Skillet")
     recent.record("lamp")
