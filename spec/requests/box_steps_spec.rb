@@ -93,7 +93,7 @@ RSpec.describe "Bulk box steps" do
       expect(flash[:notice]).to eq(
         I18n.t("box_steps.create.skipped", count: 2,
                                            reason: I18n.t("box_steps.skip_reason.room_required"),
-                                           numbers: "1, 2")
+                                           numbers: "001, 002")
       )
     end
 
@@ -110,8 +110,8 @@ RSpec.describe "Bulk box steps" do
 
       reason = ->(key) { I18n.t("box_steps.skip_reason.#{key}") }
       expect(flash[:notice]).to eq(
-        [I18n.t("box_steps.create.skipped", count: 1, reason: reason.call(:room_required), numbers: "1"),
-         I18n.t("box_steps.create.skipped", count: 1, reason: reason.call(:invalid_transition), numbers: "2")]
+        [I18n.t("box_steps.create.skipped", count: 1, reason: reason.call(:room_required), numbers: "001"),
+         I18n.t("box_steps.create.skipped", count: 1, reason: reason.call(:invalid_transition), numbers: "002")]
           .join(" ")
       )
     end
@@ -127,10 +127,23 @@ RSpec.describe "Bulk box steps" do
       post move_box_steps_path(move), params: { to: "sealed" }
 
       moved = I18n.t("box_steps.create.transitioned", count: 1, status: I18n.t("boxes.status.sealed"))
-      skipped = I18n.t("box_steps.create.skipped", count: 1, numbers: "2",
+      skipped = I18n.t("box_steps.create.skipped", count: 1, numbers: "002",
                                                    reason: I18n.t("box_steps.skip_reason.not_found"))
       expect(flash[:notice]).to eq("#{moved} #{skipped}")
       expect(Box.unscoped.find(deleted.id).status).to eq("packing")
+    end
+
+    it "lists skipped boxes by their printed padded label, not the raw stored number (#1095)" do
+      create(:box, move:, status: "packing", room: nil, number: "5")
+      create(:box, move:, status: "packing", room: nil, number: "6")
+
+      post move_box_steps_path(move), params: { to: "sealed" }
+
+      expect(flash[:notice]).to eq(
+        I18n.t("box_steps.create.skipped", count: 2,
+                                           reason: I18n.t("box_steps.skip_reason.room_required"),
+                                           numbers: "005, 006")
+      )
     end
 
     it "caps the skipped box-number list so a large batch can't overflow the cookie" do
@@ -138,9 +151,23 @@ RSpec.describe "Bulk box steps" do
 
       post move_box_steps_path(move), params: { to: "sealed" }
 
-      # 26 skipped, only 20 numbers listed + "and 6 more".
-      expect(flash[:notice]).to include("and 6 more")
-      expect(flash[:notice]).to include("26 boxes skipped")
+      # 26 skipped, only the first 20 padded labels listed, in print order, + "and 6 more".
+      shown = (1..20).map { |n| format("%03d", n) }.join(", ")
+      expect(flash[:notice]).to eq(
+        I18n.t("box_steps.create.skipped",
+               count: 26, reason: I18n.t("box_steps.skip_reason.room_required"),
+               numbers: I18n.t("box_steps.create.skipped_overflow", numbers: shown, count: 6))
+      )
+    end
+
+    it "keeps a legacy integer-equal pair (\"7\" and \"007\") distinguishable in the skipped list" do
+      create(:box, move:, status: "packing", room: nil, number: "7")
+      legacy = create(:box, move:, status: "packing", room: nil, number: "8")
+      legacy.update_column(:number, "007") # rubocop:disable Rails/SkipsModelValidations
+
+      post move_box_steps_path(move), params: { to: "sealed" }
+
+      expect(flash[:notice]).to match(/: (7, 007|007, 7)\.\z/)
     end
 
     it "rejects an invalid step with an alert and no change" do
