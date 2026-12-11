@@ -192,6 +192,38 @@ RSpec.describe Search::Items do
       expect(exact_items("Box 70")).to eq([hose])
     end
 
+    # #1099 — in a mixed query the box reference boosts and includes the box's
+    # items, but only the ones that also match the other words are exact hits.
+    describe "mixed box + words query (#1099)" do
+      # Box 7 already holds the desk lamp; add a microscope and a kettle.
+      def pack_box7 = ["Microscope", "Electric kettle"].map { |name| index(create(:item, :confirmed, move:, box: lamp.box, name:)) }
+
+      it "badges only the item matching the non-box words, ranked first" do
+        microscope, kettle = pack_box7
+        results = search("microscope in box 7")
+
+        expect(results.first&.item).to eq(microscope)
+        expect(results.map(&:item)).to include(lamp, kettle)
+        expect(exact_items("microscope in box 7")).to eq([microscope])
+      end
+
+      it "still badges every item of the box for a box-only query" do
+        microscope, kettle = pack_box7
+        expect(exact_items("Box 007")).to contain_exactly(lamp, microscope, kettle)
+        expect(exact_items("in box 7")).to contain_exactly(lamp, microscope, kettle)
+      end
+
+      it "keeps the box boost for the unbadged items, so they still outrank other boxes" do
+        kettle = pack_box7.last
+        other = index(confirmed("Kettle descaler"))
+        items = search("kettle in box 7").map(&:item)
+
+        expect(exact_items("kettle in box 7")).to eq([kettle])
+        expect(items.first).to eq(kettle)
+        expect(items.index(lamp)).to be < items.index(other)
+      end
+    end
+
     it "leaves a non-box query unchanged" do
       expect(search("Garden hose").map(&:item)).to eq([hose])
       expect(exact_items("Garden hose")).to eq([hose])
