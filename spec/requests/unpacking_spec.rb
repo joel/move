@@ -386,6 +386,17 @@ RSpec.describe "Unpacking" do
       expect(response.body).not_to include(move_box_unpacking_complete_path(move, box))
     end
 
+    # #1109 — the read-only checklist never offers the status line or its Undo.
+    it "renders no status line or Undo" do
+      box = create(:box, :with_room, move:, status: "unpacking")
+      item = create(:item, move:, box:, name: "Kettle", presence_state: "removed")
+
+      get move_box_unpacking_path(move, box)
+
+      expect(response.body).not_to include(I18n.t("unpacking.status.unpacked", name: "Kettle"))
+      expect(response.body).not_to include(move_box_unpacking_restore_path(move, box, item))
+    end
+
     it "blocks marking the box unpacked" do
       box = create(:box, :with_room, move:, status: "unpacking")
       item = create(:item, move:, box:, presence_state: "in_box")
