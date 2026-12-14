@@ -81,9 +81,14 @@ module Components
         remaining? ? "#{ROW_CLASSES} hover:bg-surface-container-high" : "#{ROW_CLASSES} hover:opacity-100"
       end
 
+      # Every row names its action for screen readers (#1109): "Unpack Kettle",
+      # "Restore Kettle". `aria: { label: }`, not `aria_label:` — button_to
+      # does not dasherize the latter, so it rendered as a dead attribute.
+
       #: () -> untyped
       def button_attrs
-        remaining? ? {} : { aria_label: I18n.t("unpacking.restore", name: @item.name) }
+        key = remaining? ? "unpacking.unpack" : "unpacking.restore"
+        { aria: { label: I18n.t(key, name: @item.name) } }
       end
 
       #: () -> untyped

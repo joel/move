@@ -8,7 +8,11 @@ en:
     remaining_count: "%{count} of %{total} remaining"
     remaining_title: "Remaining Items"
     unpacked_title: "Unpacked"
+    unpack: "Unpack %{name}"
     restore: "Restore %{name}"
+    status:
+      unpacked: "Unpacked %{name}"
+      undo_label: "Undo unpacking %{name}"
     complete: "Mark box unpacked"
     complete_confirm: "Mark this box unpacked? Every remaining item will be moved to unpacked."
     all_clear_title: "Nothing left to unpack"
