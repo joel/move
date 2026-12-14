@@ -154,7 +154,7 @@ New tenants created later via `Apartment::Tenant.create` clone the current full
 ### Cross-tenant sweeps: `TenantSweep.in_each_tenant` (#584)
 
 Recurring maintenance jobs (`PurgeExpiredDiscardsJob`, `FailStaleRecognitionRunsJob`,
-`FailStaleLabelPrintRunsJob`,
+`FailStaleLabelPrintRunsJob`, `FailStaleInsuranceDossierRunsJob`,
 the label-print and insurance-dossier purges) and the backfill rake tasks
 (`images:*`, `storage:backfill_to_r2`, `search:reindex`) all run the same body once per
 tenant. They go through one helper, `TenantSweep.in_each_tenant { |slug| … }`
@@ -645,8 +645,15 @@ could not reach the database to mark its run failed still ends in "Try again" (#
 `GenerateJob#finalize_failed` also re-reads the run from the job arguments when the
 attempt died before loading it.
 
-The pending-job lookup of this sweep and of `RecognitionRuns::FailStale` is specced
-against real queue records (#990, the two `fail_stale_solid_queue_spec.rb` files).
+Insurance claim-dossier runs get the same net (#1103):
+`FailStaleInsuranceDossierRunsJob` (every 10 minutes) runs
+`InsuranceDossierRuns::FailStale` per tenant, with the same 30-minute window and
+pending-job check. The dossier `GenerateJob` marks a run failed only from its own
+`rescue`, so a worker killed mid-render (OOM or SIGKILL on the photo-heavy PDF) or a
+failed status write would otherwise leave the page spinning with no "Try again".
+
+The pending-job lookup of these sweeps and of `RecognitionRuns::FailStale` is specced
+against real queue records (#990, the `fail_stale_solid_queue_spec.rb` files).
 The `with a real Solid Queue` shared context (`spec/support/solid_queue_helpers.rb`)
 creates the tables from `db/queue_structure.sql` in the test database, inside each
 example's transaction. Production's separate queue database connection is not
