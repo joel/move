@@ -43,8 +43,8 @@ class McpUploadsController < ActionController::API
     # Reject before any blob exists (#498).
     return head :unsupported_media_type if content_type.to_s == "image/svg+xml"
 
-    # Postgres rejects a NUL byte in the stored filename (a 500, #1105): drop it.
-    filename = params[:filename].to_s.delete("\u0000").presence || "upload"
+    # Postgres rejects a NUL byte in the stored filename (a 500, #1105).
+    filename = NulBytes.strip(params[:filename].to_s).presence || "upload"
     blob = ActiveStorage::Blob.create_and_upload!(
       io: StringIO.new(body), filename: filename,
       content_type: content_type, identify: false

@@ -436,8 +436,11 @@ class ItemsController < MoveScopedController
     end
   end
 
+  # NUL bytes are dropped here, where the form text enters (#1105): Postgres
+  # rejects them, so a raw one 500s the create/update.
+
   #: () -> Hash[Symbol, untyped]
-  def item_params = item_attributes.to_h.symbolize_keys
+  def item_params = NulBytes.strip_values(item_attributes.to_h.symbolize_keys)
 
   #: () -> untyped
   def item_attributes = params.expect(item: [:name])

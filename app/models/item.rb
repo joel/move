@@ -28,11 +28,6 @@ class Item < ApplicationRecord
   # Raw uuid back-reference (no FK; set when materialized from a suggestion).
   # No belongs_to to avoid a circular dependency with RecognitionSuggestion.
 
-  # Postgres rejects a NUL byte in text ("string contains null byte" → a 500 or an
-  # MCP internal error, #1105), so drop it on every write path — web form, MCP,
-  # recognition — before the presence check sees the name.
-  normalizes :name, with: ->(name) { name.to_s.delete("\u0000") }
-
   validates :name, presence: true
   validates :created_via, inclusion: { in: CREATED_VIA }
   validates :review_state, inclusion: { in: REVIEW_STATES }
