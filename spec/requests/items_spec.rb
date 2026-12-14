@@ -42,6 +42,15 @@ RSpec.describe "Items" do
       expect(response).to redirect_to(move_box_path(move, box))
     end
 
+    it "strips a NUL byte from the name instead of returning a 500 (#1105)" do
+      expect do
+        post move_box_items_path(move, box), params: { item: { name: "La\u0000mp" } }
+      end.to change(box.items, :count).by(1)
+
+      expect(box.items.last.name).to eq("Lamp")
+      expect(response).to redirect_to(move_box_path(move, box))
+    end
+
     it "re-renders with errors for a blank name" do
       post move_box_items_path(move, box), params: { item: { name: "" } }
 
@@ -253,6 +262,15 @@ RSpec.describe "Items" do
       item = create(:item, :manual, move:, box:, name: "Old")
 
       patch move_item_path(move, item), params: { item: { name: "New" } }
+
+      expect(item.reload).to have_attributes(name: "New")
+      expect(response).to redirect_to(move_item_path(move, item))
+    end
+
+    it "strips a NUL byte from the edited name instead of returning a 500 (#1105)" do
+      item = create(:item, :manual, move:, box:, name: "Old")
+
+      patch move_item_path(move, item), params: { item: { name: "Ne\u0000w" } }
 
       expect(item.reload).to have_attributes(name: "New")
       expect(response).to redirect_to(move_item_path(move, item))

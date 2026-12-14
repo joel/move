@@ -185,6 +185,16 @@ RSpec.describe "MCP endpoint" do
       )
     end
 
+    it "strips a NUL byte from the name instead of an internal error (#1105)" do
+      box = create(:box, move:, number: 3)
+
+      body = tool_call("add_item_to_box", { box_number: 3, name: "Ket\u0000tle" })
+
+      expect(body["error"]).to be_nil
+      expect(body.dig("result", "isError")).not_to be(true)
+      expect(box.items.pluck(:name)).to eq(["Kettle"])
+    end
+
     it "tolerates (ignores) a stale quantity arg from a pre-Phase-B client" do
       create(:box, move:, number: 3)
 

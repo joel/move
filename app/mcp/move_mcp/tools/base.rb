@@ -12,16 +12,20 @@ module MoveMcp
     # All mutations flow through the same shared app/actions as the web UI and
     # call `audit` so the action is recorded with source `mcp` (§14.4).
     class Base < MCP::Tool
-      # Drops client arguments a tool's input_schema doesn't declare (#1104). The
-      # gem checks required args and types *before* dispatch (schemas allow extra
-      # keys) and then splats everything into `call(**args)`, so a speculative
-      # extra key from an AI client would raise ArgumentError → JSON-RPC internal
-      # error. Prepended onto every subclass, so each tool keeps a strict signature.
-      # Every argument a tool reads must be declared in input_schema.
-      module IgnoreUnknownArguments
+      # Filters client arguments before a tool sees them. Prepended onto every
+      # subclass, so each tool keeps a strict signature and gets both guards:
+      # - Drops arguments the tool's input_schema doesn't declare (#1104). The gem
+      #   checks required args and types *before* dispatch (schemas allow extra
+      #   keys) and then splats everything into `call(**args)`, so a speculative
+      #   extra key from an AI client would raise ArgumentError → JSON-RPC internal
+      #   error. Every argument a tool reads must be declared in input_schema.
+      # - Drops NUL bytes from string arguments (#1105): Postgres rejects them, so
+      #   a raw one (e.g. in add_item_to_box's name) raised inside the tool → the
+      #   same internal error.
+      module SanitizeArguments
         #: (server_context: untyped, **untyped) -> untyped
         def call(server_context:, **arguments)
-          super(server_context:, **arguments.slice(*declared_arguments))
+          super(server_context:, **NulBytes.strip_values(arguments.slice(*declared_arguments)))
         end
 
         #: () -> Array[Symbol]
@@ -33,7 +37,7 @@ module MoveMcp
       #: (Class subclass) -> void
       def self.inherited(subclass)
         super
-        subclass.singleton_class.prepend(IgnoreUnknownArguments)
+        subclass.singleton_class.prepend(SanitizeArguments)
       end
 
       class << self

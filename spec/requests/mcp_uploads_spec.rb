@@ -19,10 +19,11 @@ RSpec.describe "MCP uploads" do
       .to receive(:current_tenant).and_return("acme")
   end
 
-  def upload(body, bearer: raw_token)
+  def upload(body, bearer: raw_token, filename: nil)
     headers = { "Content-Type" => "application/octet-stream" }
     headers["Authorization"] = "Bearer #{bearer}" if bearer
-    post "/mcp/uploads", params: body, headers: headers
+    path = filename ? "/mcp/uploads?filename=#{CGI.escape(filename)}" : "/mcp/uploads"
+    post path, params: body, headers: headers
   end
 
   def png_bytes
@@ -35,6 +36,21 @@ RSpec.describe "MCP uploads" do
     expect(response).to have_http_status(:created)
     expect(response.parsed_body["signed_id"]).to be_present
     expect(ActiveStorage::Blob.last.content_type).to eq("image/png")
+  end
+
+  it "strips a NUL byte from ?filename= instead of returning a 500 (#1105)" do
+    expect { upload(png_bytes, filename: "pho\u0000to.png") }
+      .to change(ActiveStorage::Blob, :count).by(1)
+
+    expect(response).to have_http_status(:created)
+    expect(ActiveStorage::Blob.last.filename.to_s).to eq("photo.png")
+  end
+
+  it "falls back to \"upload\" for a NUL-only ?filename= (#1105)" do
+    upload(png_bytes, filename: "\u0000")
+
+    expect(response).to have_http_status(:created)
+    expect(ActiveStorage::Blob.last.filename.to_s).to eq("upload")
   end
 
   it "rejects non-image bytes without creating a blob" do
