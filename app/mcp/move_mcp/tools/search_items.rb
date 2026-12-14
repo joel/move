@@ -14,7 +14,7 @@ module MoveMcp
         required: ["query"]
       )
 
-      def self.call(query:, server_context:)
+      def self.call(query:, server_context:, **)
         result = ::Search::Items.new.call(move: move(server_context), query: query)
         return failure_response(result.failure) if result.failure?
 

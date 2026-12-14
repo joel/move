@@ -20,7 +20,7 @@ module MoveMcp
         required: %w[item_id to_box_number]
       )
 
-      def self.call(item_id:, to_box_number:, server_context:)
+      def self.call(item_id:, to_box_number:, server_context:, **)
         item = find_item(server_context, item_id)
         return error_response("No item #{item_id} in this move.") if item.nil?
 

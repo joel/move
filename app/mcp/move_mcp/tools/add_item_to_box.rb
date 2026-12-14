@@ -14,9 +14,8 @@ module MoveMcp
         required: %w[box_number name]
       )
 
-      # `**` tolerates extra client-supplied args (e.g. a `quantity` from a client
-      # built against the pre-Phase-B schema) — the gem dispatches every argument
-      # as a kwarg, so ignore the unknowns instead of raising rather than adding.
+      # `**` ignores extra args (e.g. a stale `quantity` from a pre-Phase-B
+      # client) — see Base (#1104).
       def self.call(box_number:, name:, server_context:, **)
         box = find_box(server_context, box_number)
         return error_response("No box ##{box_number} in this move.") if box.nil?

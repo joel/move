@@ -11,6 +11,11 @@ module MoveMcp
     #
     # All mutations flow through the same shared app/actions as the web UI and
     # call `audit` so the action is recorded with source `mcp` (§14.4).
+    #
+    # Every `self.call` ends in a bare `**` (#1104): the gem splats every client
+    # argument as a kwarg and the schemas allow extra keys, so a strict signature
+    # turns a speculative extra argument into an ArgumentError → JSON-RPC
+    # internal error. Unknown arguments are ignored instead.
     class Base < MCP::Tool
       class << self
         # --- server_context accessors (a plain Hash, delegated by ServerContext) ---

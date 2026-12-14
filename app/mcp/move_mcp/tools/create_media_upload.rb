@@ -23,7 +23,7 @@ module MoveMcp
         }
       )
 
-      def self.call(server_context:, byte_size: nil)
+      def self.call(server_context:, byte_size: nil, **)
         # Fail fast on a read-only Move (the attach step would reject it anyway).
         return failure_response(:move_archived) if move(server_context).archived?
         return error_response("Image is too large (max #{Media::MAX_IMAGE_BYTES_LABEL}).") if byte_size.to_i > Media::MAX_IMAGE_BYTES
