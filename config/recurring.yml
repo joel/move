@@ -37,3 +37,6 @@ production:
   fail_stale_label_print_runs:
     class: FailStaleLabelPrintRunsJob
     schedule: every 10 minutes
+  fail_stale_insurance_dossier_runs:
+    class: FailStaleInsuranceDossierRunsJob
+    schedule: every 10 minutes
