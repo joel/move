@@ -9,7 +9,7 @@ module MoveMcp
       description "Get the move's total volume, weight, box count, and per-room breakdown (metric)."
       input_schema(properties: {})
 
-      def self.call(server_context:, **)
+      def self.call(server_context:)
         result = ::Moves::VolumeSummary.new.call(move: move(server_context), actor: actor(server_context))
         return failure_response(result.failure) if result.failure?
 

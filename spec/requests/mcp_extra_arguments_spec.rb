@@ -3,28 +3,13 @@
 require "rails_helper"
 
 # #1104 — AI clients often send speculative arguments a tool doesn't declare.
-# The gem validates against input_schema (no additionalProperties: false) and
-# then splats every argument into `tool.call(**args)`, so a tool with strict
-# keywords must tolerate unknown keys (as add_item_to_box does) rather than
-# raising ArgumentError and surfacing a JSON-RPC internal error.
-MCP_TOOL_VALID_ARGS = {
-  "add_item_to_box" => ->(_ctx) { { box_number: 3, name: "Mug" } },
-  "add_media_to_box" => ->(_ctx) { { box_number: 3, signed_id: "not-a-real-signed-id" } },
-  "get_box_contents" => ->(_ctx) { { box_number: 3 } },
-  "search_items" => ->(_ctx) { { query: "kettle" } },
-  "move_item" => ->(ctx) { { item_id: ctx.item.id, to_box_number: 99 } },
-  "mark_unpacked" => ->(ctx) { { item_id: ctx.item.id } },
-  "list_boxes" => ->(_ctx) { {} },
-  "get_volume_summary" => ->(_ctx) { {} },
-  "create_media_upload" => ->(_ctx) { { byte_size: 100 } }
-}.freeze
-
-RSpec.describe "MCP tools tolerate extra arguments" do
+# Tools::Base drops undeclared keys before dispatch, so every registered tool
+# ignores them (instead of an ArgumentError → JSON-RPC internal error), while
+# the gem's required-argument and type checks still reject bad input.
+RSpec.describe "MCP tool arguments" do
   let(:admin) { create(:user) }
   let(:move) { create(:move, created_by: admin) }
   let(:raw_token) { MoveIntegrationToken.generate_raw_token }
-  let!(:box) { create(:box, move:, number: 3, status: "packing") }
-  let(:item) { create(:item, move:, box:, name: "Kettle") }
 
   before do
     create(:move_integration_token, move:, created_by: admin,
@@ -35,24 +20,54 @@ RSpec.describe "MCP tools tolerate extra arguments" do
   def tool_call(name, arguments)
     headers = { "Content-Type" => "application/json", "Accept" => "application/json",
                 "Authorization" => "Bearer #{raw_token}" }
-    body = { jsonrpc: "2.0", id: 1, method: "tools/call",
-             params: { name:, arguments: arguments.merge(speculative_flag: true) } }.to_json
+    body = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name:, arguments: } }.to_json
     post "/mcp", params: body, headers: headers
     response.parsed_body
   end
 
-  it "covers every registered tool" do
-    expect(MCP_TOOL_VALID_ARGS.keys).to match_array(MoveMcp::ServerBuilder::TOOLS.map(&:name_value))
+  # A schema-valid value for every required property. The records don't exist,
+  # so each tool answers with its own "not found" tool result — still a result.
+  def required_arguments(tool)
+    schema = tool.input_schema_value.to_h
+    Array(schema[:required]).to_h do |key|
+      value = schema.dig(:properties, key.to_sym, :type) == "integer" ? 999 : SecureRandom.uuid
+      [key, value]
+    end
   end
 
-  MCP_TOOL_VALID_ARGS.each do |tool, args|
-    it "#{tool} returns a tool result, not an internal error, when given an unknown argument" do
-      body = tool_call(tool, args.call(self))
+  MoveMcp::ServerBuilder::TOOLS.each do |tool|
+    it "#{tool.name_value} ignores an unknown argument instead of an internal error" do
+      body = tool_call(tool.name_value, required_arguments(tool).merge(speculative_flag: true))
 
       aggregate_failures do
         expect(body["error"]).to be_nil
         expect(body["result"]).to be_present
       end
+    end
+  end
+
+  it "still passes the declared arguments through alongside an unknown one" do
+    box = create(:box, move:, number: 3, status: "packing")
+
+    expect { tool_call("add_item_to_box", { box_number: 3, name: "Kettle", quantity: 4 }) }
+      .to change { box.items.where(name: "Kettle").count }.by(1)
+  end
+
+  it "still rejects a missing required argument" do
+    body = tool_call("get_box_contents", { speculative_flag: true })
+
+    aggregate_failures do
+      expect(body.dig("result", "isError")).to be(true)
+      expect(body.to_json).to include("Missing required arguments: box_number")
+    end
+  end
+
+  it "still rejects a declared argument of the wrong type" do
+    body = tool_call("get_box_contents", { box_number: "three", speculative_flag: true })
+
+    aggregate_failures do
+      expect(body.dig("result", "isError")).to be(true)
+      expect(body.to_json).to include("Invalid arguments")
     end
   end
 end

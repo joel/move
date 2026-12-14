@@ -11,12 +11,30 @@ module MoveMcp
     #
     # All mutations flow through the same shared app/actions as the web UI and
     # call `audit` so the action is recorded with source `mcp` (§14.4).
-    #
-    # Every `self.call` ends in a bare `**` (#1104): the gem splats every client
-    # argument as a kwarg and the schemas allow extra keys, so a strict signature
-    # turns a speculative extra argument into an ArgumentError → JSON-RPC
-    # internal error. Unknown arguments are ignored instead.
     class Base < MCP::Tool
+      # Drops client arguments a tool's input_schema doesn't declare (#1104). The
+      # gem checks required args and types *before* dispatch (schemas allow extra
+      # keys) and then splats everything into `call(**args)`, so a speculative
+      # extra key from an AI client would raise ArgumentError → JSON-RPC internal
+      # error. Prepended onto every subclass, so each tool keeps a strict signature.
+      module IgnoreUnknownArguments
+        #: (server_context: untyped, **untyped) -> untyped
+        def call(server_context:, **arguments)
+          super(server_context:, **arguments.slice(*declared_arguments))
+        end
+
+        #: () -> Array[Symbol]
+        def declared_arguments
+          (input_schema_value.to_h[:properties] || {}).keys.map(&:to_sym)
+        end
+      end
+
+      #: (Class subclass) -> void
+      def self.inherited(subclass)
+        super
+        subclass.singleton_class.prepend(IgnoreUnknownArguments)
+      end
+
       class << self
         # --- server_context accessors (a plain Hash, delegated by ServerContext) ---
         def move(context)  = context[:move]

@@ -19,7 +19,7 @@ module MoveMcp
         required: %w[box_number signed_id]
       )
 
-      def self.call(box_number:, signed_id:, server_context:, **)
+      def self.call(box_number:, signed_id:, server_context:)
         box = find_box(server_context, box_number)
         return error_response("No box ##{box_number} in this move.") if box.nil?
 

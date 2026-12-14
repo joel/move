@@ -196,9 +196,9 @@ actions emit (`item.created`, etc.) flow to their own subscribers — see the
 1. Create `app/mcp/move_mcp/tools/<name>.rb` subclassing `MoveMcp::Tools::Base`.
 2. Declare `tool_name`, `description`, `input_schema` (no empty `required: []` — the
    gem rejects it).
-3. Implement `self.call(<args>, server_context:, **)` — the trailing bare `**`
-   ignores unknown client arguments; without it an extra key raises
-   `ArgumentError` and the client gets a JSON-RPC internal error (#1104). Resolve a **Move-scoped** record
+3. Implement `self.call(<declared args>, server_context:)` with strict keywords —
+   `Base` drops any argument the `input_schema` doesn't declare before dispatch, so
+   a client's extra key is ignored rather than an internal error (#1104). Resolve a **Move-scoped** record
    (`find_box` / `find_item` / `move(context)`), dispatch to a **shared action**, map
    `result.failure?` via `failure_response`, then `audit(...)` + `data_response`.
 4. Register it in `MoveMcp::ServerBuilder::TOOLS`.
