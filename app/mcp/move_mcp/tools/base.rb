@@ -17,6 +17,7 @@ module MoveMcp
       # keys) and then splats everything into `call(**args)`, so a speculative
       # extra key from an AI client would raise ArgumentError → JSON-RPC internal
       # error. Prepended onto every subclass, so each tool keeps a strict signature.
+      # Every argument a tool reads must be declared in input_schema.
       module IgnoreUnknownArguments
         #: (server_context: untyped, **untyped) -> untyped
         def call(server_context:, **arguments)

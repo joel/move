@@ -36,6 +36,19 @@ RSpec.describe "MCP tool arguments" do
   end
 
   MoveMcp::ServerBuilder::TOOLS.each do |tool|
+    # Base drops undeclared keys, so a keyword missing from the schema would
+    # silently never arrive — every one the tool reads must be declared.
+    it "#{tool.name_value} declares every keyword its call reads in input_schema" do
+      own_call = tool.method(:call).super_method # past the prepended filter
+      keywords = own_call.parameters.filter_map { |type, name| name if %i[key keyreq].include?(type) }
+      declared = (tool.input_schema_value.to_h[:properties] || {}).keys.map(&:to_sym)
+
+      aggregate_failures do
+        expect(keywords - [:server_context] - declared).to be_empty
+        expect(own_call.parameters.map(&:first)).not_to include(:keyrest)
+      end
+    end
+
     it "#{tool.name_value} ignores an unknown argument instead of an internal error" do
       body = tool_call(tool.name_value, required_arguments(tool).merge(speculative_flag: true))
 
