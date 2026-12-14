@@ -36,6 +36,8 @@ class UnpackingController < MoveScopedController
   # section. Streams the surgical DOM updates (no reload) — the source row out,
   # the destination section + progress refreshed; HTML clients still redirect.
   # No toast: the checklist is a rapid tap-loop, so a toast per tap would spam.
+  # Instead the sticky progress card carries one "Unpacked <name>" line with
+  # an Undo, replaced by the next tap (#1109).
 
   #: () -> untyped
   def remove
@@ -179,7 +181,7 @@ class UnpackingController < MoveScopedController
     remaining = ordered_items(:remaining)
     unpacked = ordered_items(:unpacked)
     [
-      progress_stream(remaining_count: remaining.size, total: remaining.size + unpacked.size, method: :morph),
+      progress_stream(remaining_count: remaining.size, total: remaining.size + unpacked.size),
       section_stream(:remaining, remaining, editable, method: :morph),
       section_stream(:unpacked, unpacked, editable, method: :morph)
     ]
@@ -250,7 +252,8 @@ class UnpackingController < MoveScopedController
 
     streams = [
       turbo_stream.remove(Components::Unpacking::ItemRow.dom_id(@item, from)),
-      progress_stream(remaining_count: remaining_count, total: total),
+      progress_stream(remaining_count: remaining_count, total: total,
+                      last_unpacked: to == :unpacked ? @item : nil, editable: editable),
       section_stream(to, destination, editable)
     ]
     streams << section_stream(from, [], editable) if source_count.zero?
@@ -268,13 +271,16 @@ class UnpackingController < MoveScopedController
     items_scope(variant).ordered.to_a
   end
 
-  #: (remaining_count: Integer, total: Integer, ?method: Symbol?) -> untyped
-  def progress_stream(remaining_count:, total:, method: nil)
-    turbo_stream.replace(
-      Components::Unpacking::ProgressCard::ID,
-      view_context.render(Components::Unpacking::ProgressCard.new(remaining_count:, total:)),
-      method: method
-    )
+  # Always morphed: the card's polite live regions must stay the same DOM
+  # nodes for screen readers to announce the new count / status (#1109).
+  # last_unpacked fills the card's "Unpacked <name>" + Undo line; every other
+  # render (restore, refused toggle) clears it.
+
+  #: (remaining_count: Integer, total: Integer, ?last_unpacked: untyped, ?editable: untyped) -> untyped
+  def progress_stream(remaining_count:, total:, last_unpacked: nil, editable: false)
+    card = Components::Unpacking::ProgressCard.new(remaining_count:, total:, last_unpacked:,
+                                                   move: @move, box: @box, editable:)
+    turbo_stream.replace(Components::Unpacking::ProgressCard::ID, view_context.render(card), method: :morph)
   end
 
   #: (Symbol variant, Array[untyped] items, untyped editable, ?method: Symbol?) -> untyped
