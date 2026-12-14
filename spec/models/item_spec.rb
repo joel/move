@@ -13,6 +13,18 @@ RSpec.describe Item do
     expect(item.errors.attribute_names).to include(:name, :review_state, :presence_state)
   end
 
+  describe "NUL bytes in the name (#1105)" do
+    it "drops them so Postgres can store the name" do
+      expect(create(:item, name: "La\u0000mp").reload.name).to eq("Lamp")
+    end
+
+    it "treats a NUL-only name as blank" do
+      item = build(:item, name: "\u0000")
+      expect(item).not_to be_valid
+      expect(item.errors.attribute_names).to include(:name)
+    end
+  end
+
   describe "scopes" do
     it "filters in-box and unreviewed items" do
       move = create(:move)
