@@ -18,6 +18,11 @@ en:
         caught_up_leftover:
           one: "No photos left to review. 1 item still pending has no photo to walk — resolve it from its item page."
           other: "No photos left to review. %{count} items still pending have no photo to walk — resolve them from their item pages."
+        caught_up_leftover_read_only:
+          one: "No photos left to review. 1 item still pending has no photo to walk."
+          other: "No photos left to review. %{count} items still pending have no photo to walk."
+        review_leftover: "Review pending item"
+        view_leftover: "View pending item"
         browse_gallery: "Browse the gallery"
         title: "Nothing to review yet"
         description: "Photos you capture while packing will queue here for a quick check."

@@ -59,10 +59,11 @@ module Searches
 
     private
 
-    # Strip, then clamp to a byte budget on a character boundary — `byteslice`
-    # alone can split a multibyte char, so `scrub("")` drops the dangling bytes.
+    # Drop NULs (Search::Items ignores them, #1101), strip, then clamp to a byte
+    # budget on a character boundary — `byteslice` alone can split a multibyte
+    # char, so `scrub("")` drops the dangling bytes.
     def clamp(query)
-      q = query.to_s.strip
+      q = query.to_s.delete("\u0000").strip
       return q if q.bytesize <= MAX_BYTES
 
       q.byteslice(0, MAX_BYTES).scrub("")

@@ -47,31 +47,37 @@ RSpec.describe "Box detail & lifecycle" do
     expect(page).to have_link(I18n.t("boxes.show.pending_review", count: 1))
   end
 
-  it "hides the review CTA for a needs_correction item with no source photo (#146)" do
+  # #146 hid the CTA here because the photo walk dead-ended; since #1061 the
+  # entry routes such a loose item to its detail page, so #1067 shows it again.
+  it "routes the review CTA to a needs_correction item with no source photo (#1067)" do
     box = create(:box, move:, number: "3", status: "packing")
-    # No source_media → the photo-keyed walk can't review it (resolved on C3), so
-    # the badge must not advertise a CTA that dead-ends on "nothing to review".
-    create(:item, move:, box:, name: "Loose papers", review_state: "needs_correction")
+    item = create(:item, move:, box:, name: "Loose papers", review_state: "needs_correction")
 
     visit move_box_path(move, box)
+    click_link I18n.t("boxes.show.pending_review", count: 1)
 
-    expect(page).to have_text("Box #003")
-    expect(page).to have_no_link(I18n.t("boxes.show.pending_review", count: 1))
+    expect(page).to have_current_path(move_item_path(move, item, from: "review"))
+    expect(page).to have_text(I18n.t("reviews.flash.loose_item"))
+
+    # #1078 — confirming it offers the walk's Next step, which ends at the box.
+    click_button I18n.t("items.show.confirm")
+    click_link I18n.t("items.show.review_next")
+
+    expect(page).to have_current_path(move_box_path(move, box))
+    expect(page).to have_text(I18n.t("reviews.flash.nothing"))
   end
 
-  it "ignores a moved-in item whose source photo belongs to another box (#146)" do
+  it "routes the review CTA to a moved-in item whose source photo belongs to another box (#1067)" do
     foreign_media = create(:media, move:, box: create(:box, move:, number: "4"))
     box = create(:box, move:, number: "5", status: "packing")
-    # In this box, but its source photo lives in box 4 — the box-5 walk can't reach
-    # it, so the badge must not count it. Neither the pending nor the "all reviewed"
-    # badge may render: the box has no walkable photo of its own.
-    create(:item, move:, box:, source_media: foreign_media, review_state: "needs_correction")
+    # In this box, but its source photo lives in box 4 — the box-5 walk can't
+    # reach it, so the entry sends the user to the item itself.
+    item = create(:item, move:, box:, source_media: foreign_media, review_state: "needs_correction")
 
     visit move_box_path(move, box)
+    click_link I18n.t("boxes.show.pending_review", count: 1)
 
-    expect(page).to have_text("Box #005")
-    expect(page).to have_no_link(I18n.t("boxes.show.pending_review", count: 1))
-    expect(page).to have_no_link(I18n.t("boxes.show.review_complete"))
+    expect(page).to have_current_path(move_item_path(move, item, from: "review"))
   end
 
   it "shows a permanent green review link once every item is reviewed" do

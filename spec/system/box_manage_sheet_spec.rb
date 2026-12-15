@@ -60,7 +60,7 @@ RSpec.describe "Box manage sheet (JS)", :js do
 
     aggregate_failures do
       expect(page).to have_current_path(move_boxes_path(move))
-      expect(page).to have_text(I18n.t("boxes.destroy.deleted", number: "1"))
+      expect(page).to have_text(I18n.t("boxes.destroy.deleted", number: "001"))
       expect(Apartment::Tenant.switch(slug) { Box.with_discarded.find(box.id).discarded? }).to be(true)
     end
   end

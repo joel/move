@@ -46,7 +46,7 @@ RSpec.describe "Per-photo review" do
 
         get move_box_review_path(move, box)
 
-        expect(response).to redirect_to(move_item_path(move, loose))
+        expect(response).to redirect_to(move_item_path(move, loose, from: "review"))
         expect(flash[:alert]).to eq(I18n.t("reviews.flash.loose_item"))
       end
 
@@ -56,7 +56,33 @@ RSpec.describe "Per-photo review" do
 
         get move_box_review_path(move, box)
 
-        expect(response).to redirect_to(move_item_path(move, loose))
+        expect(response).to redirect_to(move_item_path(move, loose, from: "review"))
+      end
+
+      # #1069 — the alert asks the user to confirm or rename the item, which
+      # only an editor of a writable Move can do on the item page.
+      it "doesn't tell a viewer to confirm a loose item they can't edit" do
+        loose = create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
+        viewer = create(:user)
+        create(:move_membership, move:, user: viewer, role: "viewer")
+        stub_current_user(viewer)
+
+        get move_box_review_path(move, box)
+
+        expect(response).to redirect_to(move_item_path(move, loose, from: "review"))
+        expect(flash[:alert]).to be_nil
+        expect(flash[:notice]).to eq(I18n.t("reviews.flash.loose_item_read_only"))
+      end
+
+      it "doesn't tell an archived-Move member to confirm a loose item" do
+        loose = create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
+        move.update!(status: "archived")
+
+        get move_box_review_path(move, box)
+
+        expect(response).to redirect_to(move_item_path(move, loose, from: "review"))
+        expect(flash[:alert]).to be_nil
+        expect(flash[:notice]).to eq(I18n.t("reviews.flash.loose_item_read_only"))
       end
 
       it "still walks own-photo pending items first" do
@@ -606,7 +632,7 @@ RSpec.describe "Per-photo review" do
       expect(media.reload.box_id).to eq(target.id)
       expect(item.reload.box_id).to eq(target.id)
       expect(response).to redirect_to(move_box_path(move, target))
-      expect(flash[:notice]).to eq(I18n.t("reviews.flash.photo_moved", number: target.number))
+      expect(flash[:notice]).to eq(I18n.t("reviews.flash.photo_moved", number: target.padded_number))
       expect(flash[:action_href]).to be_nil
     end
 
@@ -663,7 +689,7 @@ RSpec.describe "Per-photo review" do
           expect(box.reload.status).to eq("unpacked")
           expect(target.reload.status).to eq("unpacking")
           expect(response).to redirect_to(move_box_path(move, target))
-          expect(flash[:notice]).to eq(I18n.t("reviews.flash.photo_moved_box_unpacked", number: "8", source: "3"))
+          expect(flash[:notice]).to eq(I18n.t("reviews.flash.photo_moved_box_unpacked", number: "008", source: "003"))
           expect(flash[:action_href]).to eq(move_box_path(move, box))
           expect(flash[:action_label]).to eq(I18n.t("reviews.flash.view_box"))
         end
@@ -677,7 +703,7 @@ RSpec.describe "Per-photo review" do
         patch move_box_review_move_photo_path(move, box, media), params: { target_box_id: target.id }
 
         expect(box.reload.status).to eq("unpacking")
-        expect(flash[:notice]).to eq(I18n.t("reviews.flash.photo_moved", number: "8"))
+        expect(flash[:notice]).to eq(I18n.t("reviews.flash.photo_moved", number: "008"))
         expect(flash[:action_href]).to be_nil
       end
 
@@ -779,7 +805,7 @@ RSpec.describe "Per-photo review" do
         patch move_box_review_move_photo_path(move, box, media), params: { target_box_id: target.id }
 
         expect(response).to redirect_to(move_box_path(move, elsewhere))
-        expect(flash[:alert]).to eq(I18n.t("reviews.flash.move_photo_errors.moved_elsewhere", number: "9"))
+        expect(flash[:alert]).to eq(I18n.t("reviews.flash.move_photo_errors.moved_elsewhere", number: "009"))
         follow_redirect!
         expect(response).to have_http_status(:ok)
       end
@@ -796,7 +822,7 @@ RSpec.describe "Per-photo review" do
 
         # Not the review URL under the old box: the photo isn't there (404).
         expect(response).to redirect_to(move_box_path(move, elsewhere))
-        expect(flash[:alert]).to eq(I18n.t("reviews.flash.move_photo_errors.moved_elsewhere", number: "9"))
+        expect(flash[:alert]).to eq(I18n.t("reviews.flash.move_photo_errors.moved_elsewhere", number: "009"))
         expect(media.reload.box_id).to eq(elsewhere.id)
       end
 
@@ -810,7 +836,7 @@ RSpec.describe "Per-photo review" do
         # Not the photo's review URL in `elsewhere`: that would embed an unlocked
         # read and 404 again if another move lands before the browser follows it.
         expect(response).to redirect_to(move_review_path(move))
-        expect(flash[:alert]).to eq(I18n.t("reviews.flash.move_photo_errors.moved_elsewhere", number: "9"))
+        expect(flash[:alert]).to eq(I18n.t("reviews.flash.move_photo_errors.moved_elsewhere", number: "009"))
         follow_redirect!
         expect(response).to have_http_status(:ok)
       end
@@ -1036,7 +1062,7 @@ RSpec.describe "Per-photo review" do
 
       aggregate_failures do
         expect(response.body).to include(
-          %(aria-label="#{I18n.t("reviews.photo.view_box", number: box.number)}")
+          %(aria-label="#{I18n.t("reviews.photo.view_box", number: box.padded_number)}")
         )
         # The badge anchor carries the box href (the queue-mode box jump).
         expect(response.body).to include(%(href="#{move_box_path(move, box)}"))
@@ -1048,7 +1074,7 @@ RSpec.describe "Per-photo review" do
 
       get move_box_review_photo_path(move, box, media)
 
-      expect(response.body).not_to include(I18n.t("reviews.photo.view_box", number: box.number))
+      expect(response.body).not_to include(I18n.t("reviews.photo.view_box", number: box.padded_number))
     end
 
     it "locates the photo with a Box badge and exits to the queue from the last photo" do
@@ -1057,7 +1083,7 @@ RSpec.describe "Per-photo review" do
       get move_box_review_photo_path(move, box, media, queue: "move")
 
       aggregate_failures do
-        expect(response.body).to include(I18n.t("reviews.photo.queue_badge", number: box.number))
+        expect(response.body).to include(I18n.t("reviews.photo.queue_badge", number: box.padded_number))
         expect(response.body).to include(I18n.t("reviews.photo.queue_progress.zero"))
         # The pending photo renders the Mark/Ignore pair; both exit to the queue.
         expect(response.body).to include(I18n.t("reviews.photo.mark_reviewed"))
@@ -1195,6 +1221,66 @@ RSpec.describe "Per-photo review" do
       post move_box_review_retake_photo_path(move, box, media, queue: "move"), params: { file: }
 
       expect(response).to redirect_to(move_box_review_photo_path(move, box, media, queue: "move"))
+    end
+  end
+
+  # #1067 — #1061 routes the review entry to a loose pending item (no own photo
+  # backs it), but the box page's badge and the walk's finish still miss it.
+  describe "loose pending items (#1067)" do
+    let(:badge) { %(id="#{Components::BoxReviewBadge::ID}") }
+
+    it "shows the review badge on a box whose only pending item was moved in" do
+      foreign = create(:media, move:, box: create(:box, move:))
+      create(:item, move:, box:, source_media: foreign, name: "Lamp", review_state: "pending_review")
+
+      get move_box_path(move, box)
+
+      expect(response.body).to include(badge).and include(%(href="#{move_box_review_path(move, box)}"))
+      expect(response.body).to include(I18n.t("boxes.show.pending_review", count: 1))
+    end
+
+    it "shows the review badge on a box whose only pending item is photo-less" do
+      create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
+
+      get move_box_path(move, box)
+
+      expect(response.body).to include(badge)
+    end
+
+    it "finishes the walk at the first loose pending item, not the box page" do
+      detected(name: "Chair")
+      loose = create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
+
+      post move_box_review_mark_reviewed_path(move, box, media)
+
+      expect(response).to redirect_to(move_item_path(move, loose, from: "review"))
+      expect(flash[:alert]).to eq(I18n.t("reviews.flash.loose_item"))
+    end
+
+    it "keeps the queue page as the finish target in queue mode" do
+      detected(name: "Chair")
+      create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
+
+      post move_box_review_mark_reviewed_path(move, box, media, queue: "move")
+
+      expect(response).to redirect_to(move_review_path(move))
+    end
+
+    it "shows no badge on a box with nothing to review" do
+      create(:item, move:, box:, name: "Cable", review_state: "confirmed")
+
+      get move_box_path(move, box)
+
+      expect(response.body).not_to include(badge)
+    end
+
+    it "points the last photo's Ignore link at the first loose pending item" do
+      detected(name: "Chair")
+      loose = create(:item, move:, box:, name: "Cable", review_state: "needs_correction")
+
+      get move_box_review_photo_path(move, box, media)
+
+      expect(response.body).to include(%(href="#{move_item_path(move, loose, from: "review")}"))
     end
   end
 end

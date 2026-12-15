@@ -22,9 +22,9 @@ module ReviewPhotoMoveResponses
 
   def photo_moved_response(target, completed_source:)
     path = queue_mode? ? move_box_review_photo_path(@move, target, @media, **queue_query) : move_box_path(@move, target)
-    return redirect_to(path, notice: t("reviews.flash.photo_moved", number: target.number)) unless completed_source
+    return redirect_to(path, notice: t("reviews.flash.photo_moved", number: target.padded_number)) unless completed_source
 
-    redirect_to path, notice: t("reviews.flash.photo_moved_box_unpacked", number: target.number, source: completed_source.number),
+    redirect_to path, notice: t("reviews.flash.photo_moved_box_unpacked", number: target.padded_number, source: completed_source.padded_number),
                       flash: { action_href: move_box_path(@move, completed_source), action_label: t("reviews.flash.view_box") }
   end
 
@@ -49,7 +49,7 @@ module ReviewPhotoMoveResponses
     return redirect_to(move_box_review_photo_path(@move, @box, @media, **queue_query), alert: move_photo_error(:failed)) if current_box.id == @box.id
 
     redirect_to (queue_mode? ? move_review_path(@move) : move_box_path(@move, current_box)),
-                alert: t("reviews.flash.move_photo_errors.moved_elsewhere", number: current_box.number)
+                alert: t("reviews.flash.move_photo_errors.moved_elsewhere", number: current_box.padded_number)
   end
 
   # Any other refusal. A post-lock one (:box_unpacked / :box_missing, #947) can

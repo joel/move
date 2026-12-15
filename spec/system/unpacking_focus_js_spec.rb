@@ -132,6 +132,56 @@ RSpec.describe "Unpacking checklist focus (JS)", :js do
     expect_focus_in(row_id(lamp, :remaining))
   end
 
+  # #1109 — the sticky card's "Unpacked <name>" line + Undo. The card is
+  # morphed, so its live-region nodes survive every stream (a replaced node
+  # would not be announced); Undo restores the item and hands focus to it.
+  describe "status line + Undo (#1109)" do
+    let(:card) { Components::Unpacking::ProgressCard }
+    let(:same_live_regions) do
+      "window.liveCount === document.getElementById('#{card::COUNT_ID}') && " \
+        "window.liveStatus === document.getElementById('#{card::STATUS_ID}')"
+    end
+
+    def remember_live_regions
+      page.execute_script("window.liveCount = document.getElementById('#{card::COUNT_ID}'); " \
+                          "window.liveStatus = document.getElementById('#{card::STATUS_ID}')")
+    end
+
+    def count_text(count) = I18n.t("unpacking.remaining_count", count:, total: 4)
+
+    def press_undo
+      undo = find("##{card::ID} button", text: /#{I18n.t("unpacking.undo")}/i)
+      page.execute_script("arguments[0].focus()", undo)
+      undo.send_keys(:enter)
+    end
+
+    it "names the unpacked item in the card, in the same live regions" do
+      plates, = seeded[:items]
+      remember_live_regions
+      press_row(plates, :remaining)
+
+      expect(page).to have_css("##{card::STATUS_ID}", text: I18n.t("unpacking.status.unpacked", name: plates.name))
+      expect(page).to have_css("##{card::COUNT_ID}", text: count_text(2))
+      expect(page.evaluate_script(same_live_regions)).to be(true)
+    end
+
+    it "undoes back to the row, clears the line and keeps the live regions" do
+      plates, bowls, = seeded[:items]
+      press_row(plates, :remaining)
+      # Let the tap's own hand-off (to Bowls) finish its render window first.
+      expect_focus_in(row_id(bowls, :remaining))
+      sleep 0.3
+      remember_live_regions
+      press_undo
+
+      expect(page).to have_css("##{card::COUNT_ID}", text: count_text(3))
+      expect(page).to have_no_css("##{card::ID} button")
+      expect(find("##{card::STATUS_ID}", visible: :all).text(:all)).to be_empty
+      expect_focus_in(row_id(plates, :remaining))
+      expect(page.evaluate_script(same_live_regions)).to be(true)
+    end
+  end
+
   # #1035 — the hand-off is captured only for forms inside the checklist, but
   # was consumed by ANY document-level turbo:submit-end. An unrelated Turbo form
   # finishing while the restore is still in flight must not clear it. The

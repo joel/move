@@ -8,6 +8,7 @@ class BoxesController < MoveScopedController
   include FindListPinnable
   include BoxGridItems
   include BoxListFilters
+  include BoxReviewEntry
 
   before_action :set_box,
                 only: %i[show jump edit update transition set_fragile seal description_suggestion
@@ -98,7 +99,7 @@ class BoxesController < MoveScopedController
 
     case result
     in Dry::Monads::Success(box)
-      redirect_to_index_showcasing(box, t(".created", number: box.number),
+      redirect_to_index_showcasing(box, t(".created", number: box.padded_number),
                                    room_id: (box.room_id if filter_room))
     in Dry::Monads::Failure(errors)
       box = @move.boxes.new(box_params)
@@ -116,7 +117,7 @@ class BoxesController < MoveScopedController
   def duplicate
     case Boxes::Duplicate.new.call(box: @box, creator: current_user)
     in Dry::Monads::Success(box)
-      redirect_to_index_showcasing(box, t(".created", number: box.number))
+      redirect_to_index_showcasing(box, t(".created", number: box.padded_number))
     in Dry::Monads::Failure
       redirect_to move_boxes_path(@move), alert: t(".failed")
     end
@@ -132,7 +133,7 @@ class BoxesController < MoveScopedController
 
     case result
     in Dry::Monads::Success(box)
-      redirect_to move_box_path(@move, box), notice: t(".updated", number: box.number)
+      redirect_to move_box_path(@move, box), notice: t(".updated", number: box.padded_number)
     in Dry::Monads::Failure(errors)
       @box.assign_attributes(box_params)
       @box.errors.merge!(errors) if errors.respond_to?(:each)
@@ -209,7 +210,7 @@ class BoxesController < MoveScopedController
   def destroy
     case Boxes::Delete.new.call(box: @box, actor: current_user)
     in Dry::Monads::Success(box)
-      redirect_to move_boxes_path(@move), notice: t(".deleted", number: box.number)
+      redirect_to move_boxes_path(@move), notice: t(".deleted", number: box.padded_number)
     in Dry::Monads::Failure
       redirect_to move_box_path(@move, @box), alert: t(".failed")
     end
@@ -385,12 +386,9 @@ class BoxesController < MoveScopedController
     foreign = items.select { |i| i.source_media_id && box_media_ids.exclude?(i.source_media_id) }
     preload_item_tiles(foreign)
     # The box's real-capture photos that produced an item — the review walk's
-    # membership. not_generated excludes AI-generated item images (#416): they
-    # never had a recognition run, so they must not be review-walkable nor flip
-    # the box to an "all reviewed" state.
-    review_media_ids = @box.media.not_generated
-                           .where(id: @box.items.where.not(source_media_id: nil).select(:source_media_id))
-                           .ids
+    # membership (BoxReviewEntry, shared with the unpacking re-render, #1074).
+    review_media_ids = box_review_media_ids
+    pending_count = unreviewed_count(scope)
     # The find-list pin renders while the box is physically shut (#747) —
     # gate + personal pin set from the shared FindListPinnable concern.
     Views::Boxes::Show.new(
@@ -405,13 +403,10 @@ class BoxesController < MoveScopedController
       # ready: exclude captures still ingesting / failed (#545) — those show
       # (with status) only in the capture panel, never as an inert gallery tile.
       media: @box.media.ready.not_generated.includes(image_attachment: :blob).recent_first,
-      editable: editable_move?, pending_count: unreviewed_count(scope),
-      # Whether this box has at least one of ITS OWN photos that produced an item —
-      # the per-photo review walk's membership (mirrors ReviewsController#review_media,
-      # which intersects with @box.media so a moved-in item's foreign source photo
-      # doesn't count). Drives the permanent review badge: shown whenever true,
-      # green when nothing is pending, tertiary while items await review.
-      reviewable: @box.media.exists?(id: review_media_ids),
+      editable: editable_move?, pending_count:,
+      # Whether the review entry has anywhere to go — drives the permanent
+      # review badge. One rule shared with the unpacking re-render (#1074).
+      reviewable: box_reviewable?(review_media_ids, pending_count),
       # Photos that produced an item (in-box OR removed) — the per-photo review
       # walk's membership; only these gallery photos link into review.
       reviewable_media_ids: review_media_ids,

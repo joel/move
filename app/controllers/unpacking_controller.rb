@@ -8,6 +8,7 @@
 # pattern-match, render.
 class UnpackingController < MoveScopedController
   include BoxGridItems
+  include BoxReviewEntry
 
   before_action :set_box
   before_action :ensure_unpacking_surface, only: :show
@@ -34,6 +35,8 @@ class UnpackingController < MoveScopedController
   # section. Streams the surgical DOM updates (no reload) — the source row out,
   # the destination section + progress refreshed; HTML clients still redirect.
   # No toast: the checklist is a rapid tap-loop, so a toast per tap would spam.
+  # Instead the sticky progress card carries one "Unpacked <name>" line with
+  # an Undo, replaced by the next tap (#1109).
 
   #: () -> untyped
   def remove
@@ -182,7 +185,7 @@ class UnpackingController < MoveScopedController
     remaining = ordered_items(:remaining)
     unpacked = ordered_items(:unpacked)
     [
-      progress_stream(remaining_count: remaining.size, total: remaining.size + unpacked.size, method: :morph),
+      progress_stream(remaining_count: remaining.size, total: remaining.size + unpacked.size),
       section_stream(:remaining, remaining, editable, method: :morph),
       section_stream(:unpacked, unpacked, editable, method: :morph)
     ]
@@ -253,7 +256,8 @@ class UnpackingController < MoveScopedController
 
     streams = [
       turbo_stream.remove(Components::Unpacking::ItemRow.dom_id(@item, from)),
-      progress_stream(remaining_count: remaining_count, total: total),
+      progress_stream(remaining_count: remaining_count, total: total,
+                      last_unpacked: to == :unpacked ? @item : nil, editable: editable),
       section_stream(to, destination, editable)
     ]
     streams << section_stream(from, [], editable) if source_count.zero?
@@ -271,13 +275,16 @@ class UnpackingController < MoveScopedController
     items_scope(variant).ordered.to_a
   end
 
-  #: (remaining_count: Integer, total: Integer, ?method: Symbol?) -> untyped
-  def progress_stream(remaining_count:, total:, method: nil)
-    turbo_stream.replace(
-      Components::Unpacking::ProgressCard::ID,
-      view_context.render(Components::Unpacking::ProgressCard.new(remaining_count:, total:)),
-      method: method
-    )
+  # Always morphed: the card's polite live regions must stay the same DOM
+  # nodes for screen readers to announce the new count / status (#1109).
+  # last_unpacked fills the card's "Unpacked <name>" + Undo line; every other
+  # render (restore, refused toggle) clears it.
+
+  #: (remaining_count: Integer, total: Integer, ?last_unpacked: untyped, ?editable: untyped) -> untyped
+  def progress_stream(remaining_count:, total:, last_unpacked: nil, editable: false)
+    card = Components::Unpacking::ProgressCard.new(remaining_count:, total:, last_unpacked:,
+                                                   move: @move, box: @box, editable:)
+    turbo_stream.replace(Components::Unpacking::ProgressCard::ID, view_context.render(card), method: :morph)
   end
 
   #: (Symbol variant, Array[untyped] items, untyped editable, ?method: Symbol?) -> untyped
@@ -335,18 +342,17 @@ class UnpackingController < MoveScopedController
   def fresh_media(id) = id && @box.media.ready.not_generated.find_by(id: id)
 
   # Item.unreviewed counts in-box items only, so toggling an unreviewed item's
-  # presence changes the badge (Codex #728). Turbo ignores the replace when the
-  # box has no walkable photo (the badge simply isn't in the DOM).
+  # presence changes the badge (Codex #728) — and, on a box with no walkable
+  # photo, whether it shows at all (#1074). The always-rendered slot is the
+  # target, so the stream can fill, update or empty it under the same rule as
+  # the full page. Morph keeps a focused badge's focus (UX rule 5).
 
   #: () -> untyped
   def review_badge_stream
-    turbo_stream.replace(
-      Components::BoxReviewBadge::ID,
-      view_context.render(Components::BoxReviewBadge.new(
-                            move: @move, box: @box,
-                            pending_count: authorized_scope(@box.items).unreviewed.count
-                          ))
-    )
+    pending = authorized_scope(@box.items).unreviewed.count
+    banner = Components::Boxes::ReviewBanner.new(move: @move, box: @box, pending_count: pending,
+                                                 reviewable: box_reviewable?(box_review_media_ids, pending))
+    turbo_stream.replace(Components::Boxes::ReviewBanner::ID, view_context.render(banner), method: :morph)
   end
 
   #: () -> untyped

@@ -136,6 +136,17 @@ RSpec.describe "MCP endpoint" do
 
       expect(results.pluck("name", "review_state")).to eq([["Electric kettle", "pending_review"]])
     end
+
+    it "returns a normal data response for a query containing a NUL byte (#1101)" do
+      box = create(:box, move:, number: 4)
+      item = create(:item, move:, box:, name: "Electric kettle")
+      Search::RefreshDocument.new.call(item:)
+
+      body = tool_call("search_items", { query: "ket\u0000tle" })
+
+      expect(body.dig("result", "isError")).not_to be(true)
+      expect(structured(body)["results"].pluck("name")).to eq(["Electric kettle"])
+    end
   end
 
   describe "get_box_contents" do
@@ -172,6 +183,16 @@ RSpec.describe "MCP endpoint" do
         "mcp.tool_called",
         hash_including(source: :mcp, tool: "add_item_to_box", move_id: move.id, item_id: item.id)
       )
+    end
+
+    it "strips a NUL byte from the name instead of an internal error (#1105)" do
+      box = create(:box, move:, number: 3)
+
+      body = tool_call("add_item_to_box", { box_number: 3, name: "Ket\u0000tle" })
+
+      expect(body["error"]).to be_nil
+      expect(body.dig("result", "isError")).not_to be(true)
+      expect(box.items.pluck(:name)).to eq(["Kettle"])
     end
 
     it "tolerates (ignores) a stale quantity arg from a pre-Phase-B client" do

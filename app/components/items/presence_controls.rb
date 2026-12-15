@@ -42,21 +42,29 @@ module Components
         # removed (the footer shows Restore instead).
         return if @item.removed?
 
-        open, unpacked = @boxes.reject { |b| b.id == @item.box_id }.partition { |b| !b.unpacked? }
+        others = @boxes.reject { |b| b.id == @item.box_id }
+        open, unpacked = others.partition { |b| !b.unpacked? }
         # Every other box is unpacked: Items::Move would refuse them all (#839).
         return if open.empty?
+
+        # Box.distinct_padded_labels keeps "1"/"01" distinguishable (#1076) —
+        # built from the already-loaded boxes, so no extra query.
+        @labels = Box.distinct_padded_labels(others.map { |b| [b.id, b.number] })
 
         form_with(url: move_move_item_path(@move, @item, **@origin), method: :patch,
                   class: "flex items-center gap-2") do
           select(
             name: "target_box_id",
             class: "rounded-card border border-card-border bg-card px-3 py-2 text-text-warm"
-          ) do
-            open.each { |b| option(value: b.id) { box_context(b) } }
-            unpacked_options(unpacked)
-          end
+          ) { move_options(open, unpacked) }
           button(type: "submit", class: ghost_button) { I18n.t("items.show.move") }
         end
+      end
+
+      #: (Array[untyped] open, Array[untyped] unpacked) -> void
+      def move_options(open, unpacked)
+        open.each { |b| option(value: b.id) { box_context(b) } }
+        unpacked_options(unpacked)
       end
 
       # The remove control's meaning depends on where the box is in its lifecycle.
@@ -142,7 +150,7 @@ module Components
 
       #: (untyped box) -> untyped
       def box_context(box)
-        number = box.padded_number
+        number = @labels.fetch(box.id)
         room = box.room&.name
         room ? "#{I18n.t("items.box", number:)} · #{room}" : I18n.t("items.box", number:)
       end

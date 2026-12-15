@@ -44,6 +44,13 @@ module BoxGridItems
   def preload_item_tiles: (Array[untyped] items) -> void
 end
 
+# The box review entry's visibility rule (#1074).
+module BoxReviewEntry
+  def box_review_media_ids: () -> Array[untyped]
+
+  def box_reviewable?: (Array[untyped] review_media_ids, Integer pending_count) -> bool
+end
+
 # The Boxes home's room / status / sort filters (#1008).
 module BoxListFilters
   def filter_room: () -> untyped

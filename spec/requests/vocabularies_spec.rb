@@ -120,6 +120,23 @@ RSpec.describe "Vocabularies" do
       expect(box.reload.room_id).to be_nil
     end
 
+    # #1084: a soft-deleted box still pointing at the room used to 500 (FK violation).
+    it "removes a value still used by a soft-deleted box, then the restored box renders" do
+      room = create(:room, move:)
+      box = create(:box, move:, room:)
+      Boxes::Delete.new.call(box:, actor: user)
+
+      delete move_vocabulary_path(move, "rooms", room)
+
+      expect(response).to redirect_to(move_vocabularies_path(move, "rooms"))
+      expect(Room.exists?(room.id)).to be(false)
+      expect(Box.with_discarded.find(box.id).room_id).to be_nil
+
+      Boxes::Restore.new.call(box: Box.with_discarded.find(box.id), actor: user)
+      get move_box_path(move, box)
+      expect(response).to have_http_status(:ok)
+    end
+
     it "streams the row out, and flips to the empty state on the last value" do
       only = create(:room, move:, name: "Sole")
 

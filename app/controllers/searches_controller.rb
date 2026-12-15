@@ -11,7 +11,9 @@ class SearchesController < MoveScopedController
 
   #: () -> untyped
   def index
-    query = params[:q].to_s
+    # Reason: Postgres text cannot hold U+0000; drop NULs once so the view echo,
+    # recent searches and the example-query lookup all see the same query (#1101).
+    query = params[:q].to_s.delete("\u0000")
     recent = Searches::RecentSearches.new(session, @move)
 
     results = []

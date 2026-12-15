@@ -6,8 +6,9 @@
 module Vocabularies
   # Removes a vocabulary value (rooms), detaching it from every box that used it
   # (Domain §4.5–4.7). Detachment is handled by the model's `dependent: :nullify`
-  # (boxes keep existing, room_id cleared). Runs in one transaction so a value is
-  # never half-detached. The in-use *confirmation* is the caller's responsibility
+  # (boxes keep existing, room_id cleared), plus an explicit pass over soft-deleted
+  # boxes the default scope hides from it (#1084). Runs in one transaction so a
+  # value is never half-detached. The in-use *confirmation* is the caller's responsibility
   # (UI turbo-confirm); this action assumes it has already been granted.
   class Remove < BaseAction
     include MoveWritable
@@ -30,6 +31,7 @@ module Vocabularies
       detached = nil #: untyped
       ActiveRecord::Base.transaction do
         detached = usage_count(record)
+        detach_discarded_boxes(record)
         record.destroy!
       end
       Success(detached)
@@ -42,6 +44,15 @@ module Vocabularies
     #: (untyped record) -> Integer
     def usage_count(record)
       record.boxes.count
+    end
+
+    # Reason: Box's `default_scope { kept }` makes `dependent: :nullify` skip
+    # soft-deleted boxes, whose room_id would then block the room DELETE (plain
+    # FK, no ON DELETE). A box restored later comes back roomless, like kept ones.
+
+    #: (untyped record) -> Integer
+    def detach_discarded_boxes(record)
+      record.boxes.with_discarded.discarded.update_all(room_id: nil) # rubocop:disable Rails/SkipsModelValidations
     end
 
     #: (untyped record, untyped vocabulary, untyped actor, untyped detached) -> Dry::Monads::Success[nil]

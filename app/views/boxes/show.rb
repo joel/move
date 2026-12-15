@@ -85,7 +85,9 @@ module Views
             render Components::Boxes::NeighbourNav.new(move: @move, box: @box, boxes: @boxes)
           end
           render Components::Boxes::HeaderBento.new(move: @move, box: @box, editable: @editable)
-          review_banner if @reviewable
+          render Components::Boxes::ReviewBanner.new(
+            move: @move, box: @box, pending_count: @pending_count, reviewable: @reviewable
+          )
           detail_stack
         end
       end
@@ -117,15 +119,6 @@ module Views
           editable: @editable, pinnable: @pinnable, pinned_item_ids: @pinned_item_ids,
           highlight_item_id: @highlight_item_id
         )
-      end
-
-      # Review CTA above the grid (#260) — permanent once the box has a walkable photo.
-
-      #: () -> untyped
-      def review_banner
-        div(class: "px-2") do
-          render Components::BoxReviewBadge.new(move: @move, box: @box, pending_count: @pending_count)
-        end
       end
     end
   end

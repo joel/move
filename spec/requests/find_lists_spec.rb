@@ -431,7 +431,7 @@ RSpec.describe "FindLists" do
         # #738: retrieving from a sealed box opens it for unpacking, and the
         # off-screen secondary mutation surfaces with a linking toast.
         expect(box.reload.status).to eq("unpacking")
-        expect(response.body).to include(I18n.t("find_lists.flash.box_opened", number: box.number))
+        expect(response.body).to include(I18n.t("find_lists.flash.box_opened", number: box.padded_number))
         expect(response.body).to include(I18n.t("find_lists.flash.view_box"))
         expect(response.body).to include(move_box_path(move, box))
         expect(response.body).to include(%(target="#{Components::FindLists::List::ID}"))
@@ -453,8 +453,8 @@ RSpec.describe "FindLists" do
 
       patch move_find_list_mark_found_path(move, item_id: item.id), as: :turbo_stream
 
-      expect(response.body).to include(I18n.t("find_lists.flash.box_unpacked", number: box.number))
-      expect(response.body).not_to include(I18n.t("find_lists.flash.box_opened", number: box.number))
+      expect(response.body).to include(I18n.t("find_lists.flash.box_unpacked", number: box.padded_number))
+      expect(response.body).not_to include(I18n.t("find_lists.flash.box_opened", number: box.padded_number))
     end
 
     it "marks the box unpacked when the found item was its last (#755) — one toast, the terminal fact" do
@@ -466,8 +466,8 @@ RSpec.describe "FindLists" do
 
       aggregate_failures do
         expect(box.reload.status).to eq("unpacked")
-        expect(response.body).to include(I18n.t("find_lists.flash.box_unpacked", number: box.number))
-        expect(response.body).not_to include(I18n.t("find_lists.flash.box_opened", number: box.number))
+        expect(response.body).to include(I18n.t("find_lists.flash.box_unpacked", number: box.padded_number))
+        expect(response.body).not_to include(I18n.t("find_lists.flash.box_opened", number: box.padded_number))
         expect(response.body).to include(I18n.t("find_lists.flash.view_box"))
         expect(response.body).to include(move_box_path(move, box))
       end
@@ -508,7 +508,7 @@ RSpec.describe "FindLists" do
       follow_redirect!
 
       aggregate_failures do
-        expect(response.body).to include(I18n.t("find_lists.flash.box_opened", number: box.number))
+        expect(response.body).to include(I18n.t("find_lists.flash.box_opened", number: box.padded_number))
         expect(response.body).to include(I18n.t("find_lists.flash.view_box"))
         expect(response.body).to include(move_box_path(move, box))
       end

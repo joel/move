@@ -89,7 +89,7 @@ class ActivityPresenter
   def named_subject_label
     record = subject
     return I18n.t("activities.subject.unknown") if record.nil?
-    return I18n.t("activities.subject.box", number: record.number) if record.is_a?(Box)
+    return I18n.t("activities.subject.box", number: record.padded_number) if record.is_a?(Box)
 
     record.try(:name).presence || I18n.t("activities.subject.unknown")
   end
@@ -105,7 +105,7 @@ class ActivityPresenter
     box = @subjects[["Box", to_box_id]]
     # The destination box can be hard-deleted by the retention sweep (#582); a nil
     # here would render truncated copy ("moved Lamp to ").
-    box ? I18n.t("activities.subject.box", number: box.number) : I18n.t("activities.subject.unknown_box")
+    box ? I18n.t("activities.subject.box", number: box.padded_number) : I18n.t("activities.subject.unknown_box")
   end
 
   def kind_label

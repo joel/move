@@ -36,8 +36,10 @@ module Components
       #: () -> untyped
       def body
         summary_bar
-        @entries.group_by { |entry| entry.item.box }.each do |box, entries|
-          box_group(box, entries)
+        groups = @entries.group_by { |entry| entry.item.box }
+        labels = box_labels(groups.keys)
+        groups.each do |box, entries|
+          box_group(box, entries, labels.fetch(box.id))
         end
       end
 
@@ -91,14 +93,14 @@ module Components
         end
       end
 
-      #: (untyped box, untyped entries) -> untyped
-      def box_group(box, entries)
+      #: (untyped box, untyped entries, String label) -> untyped
+      def box_group(box, entries, label)
         section(class: "flex flex-col gap-2") do
           a(href: view_context.move_box_path(@move, box),
             class: "flex items-center gap-2 px-2 text-headline-md text-text-warm transition " \
                    "hover:text-accent-sage") do
             render Components::Icons::Boxes.new(css: "h-5 w-5 text-accent-sage")
-            plain box_label(box)
+            plain label
             render Components::Icons::ChevronRight.new(css: "h-4 w-4 text-muted")
           end
           ul(class: "flex flex-col gap-2") do
@@ -109,11 +111,18 @@ module Components
         end
       end
 
-      #: (untyped box) -> String
-      def box_label(box)
-        parts = [I18n.t("find_lists.show.box_label", number: box.padded_number)]
-        parts << box.room.name if box.room
-        parts.join(" · ")
+      # Header labels keyed by box id, from the boxes already loaded. Boxes "1"
+      # and "01" sort as a tie (#1051) and would both read "Box 001" (#1068):
+      # Box.distinct_padded_labels keeps their raw numbers instead.
+
+      #: (Array[untyped] boxes) -> Hash[untyped, String]
+      def box_labels(boxes)
+        numbers = Box.distinct_padded_labels(boxes.map { |box| [box.id, box.number] })
+        boxes.to_h do |box|
+          parts = [I18n.t("find_lists.show.box_label", number: numbers.fetch(box.id))]
+          parts << box.room.name if box.room
+          [box.id, parts.join(" · ")]
+        end
       end
 
       #: () -> untyped

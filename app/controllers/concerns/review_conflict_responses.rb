@@ -52,7 +52,7 @@ module ReviewConflictResponses
     return redirect_to(conflict_photo_path, alert: t("reviews.flash.conflict_stale")) if current_box.id == @box.id
 
     redirect_to (queue_mode? ? move_review_path(@move) : move_box_path(@move, current_box)),
-                alert: t("reviews.flash.conflict_photo_moved", number: current_box.number)
+                alert: t("reviews.flash.conflict_photo_moved", number: current_box.padded_number)
   end
 
   def conflict_refusal_message(reason)

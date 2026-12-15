@@ -54,7 +54,7 @@ RSpec.describe "Find list flow" do
 
     expect(page).to have_text(I18n.t("find_lists.show.found_count", found: 1, total: 1))
     # #738: retrieving from the sealed box opened it for unpacking — and said so.
-    expect(page).to have_text(I18n.t("find_lists.flash.box_opened", number: "12"))
+    expect(page).to have_text(I18n.t("find_lists.flash.box_opened", number: "012"))
     expect(box.reload.status).to eq("unpacking")
 
     find("#find-list-row-found-#{item.id}").click # the same stable id now restores

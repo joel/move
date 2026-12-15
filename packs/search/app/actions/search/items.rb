@@ -22,9 +22,25 @@ module Search
     SEMANTIC_MAX_DISTANCE = 0.55  # max cosine distance to qualify semantically
     WEIGHTS = { lexical: 1.0, trigram: 0.6, name: 1.0, semantic: 0.8, exact: 2.0 }.freeze
 
+    # A box reference in the query (#1096): "Box 007" / "box 7" / "box #7"
+    # anywhere, "#007" as its own word, or a bare number as the whole query.
+    # Labels print the padded number, the index holds the raw one, so both are
+    # parsed to an integer and compared numerically. 18 digits keeps it in bigint.
+    BOX_REFERENCE = /\bbox\s*#?\s*(?<n>\d{1,18})\b|(?:\A|\s)#(?<n>\d{1,18})\b|\A(?<n>\d{1,18})\z/i
+
+    # The referenced box's items, matched in SQL. The CASE guards the cast so only
+    # integer-shaped numbers are cast to bigint; :box is NULL for a non-box query,
+    # so COALESCE turns the leg off.
+    BOX_HIT_SQL = "COALESCE(CASE WHEN boxes.number ~ '^[0-9]{1,18}$' " \
+                  "THEN CAST(boxes.number AS bigint) = CAST(:box AS bigint) END, FALSE)"
+
+    # The query as a literal substring of the item's text or name.
+    EXACT_TEXT_SQL = "(item_search_documents.search_text ~* :exact OR items.name ~* :exact)"
+
     #: (move: untyped, query: untyped, ?include_hidden: bool, ?embedder: untyped) -> Dry::Monads::Result[untyped, untyped]
     def call(move:, query:, include_hidden: false, embedder: nil)
-      q = query.to_s.strip
+      # Reason: Postgres text cannot hold U+0000, so a NUL in a bind raises (#1101).
+      q = query.to_s.delete("\u0000").strip
       return Success([]) if q.blank?
 
       # Embed the query with this Move's own provider (#232) so the query vector
@@ -83,8 +99,7 @@ module Search
       # fuzzy recall on the most important field, e.g. "blow dryer" ~ "Hair dryer".
       name = "similarity(items.name, :q)"
       semantic = vector ? semantic_score_sql : "0.0"
-      exact = "(CASE WHEN item_search_documents.search_text ILIKE :exact OR items.name ILIKE :exact " \
-              "THEN 1 ELSE 0 END)"
+      boost = "(CASE WHEN #{EXACT_TEXT_SQL} OR #{BOX_HIT_SQL} THEN 1 ELSE 0 END)"
       <<~SQL.squish
         items.*,
         boxes.number AS result_box_number,
@@ -92,11 +107,24 @@ module Search
         #{lexical} AS lexical_score,
         GREATEST(#{trigram}, #{name}) AS trigram_score,
         #{semantic} AS semantic_score,
-        #{exact} AS exact_hit,
+        #{exact_hit_sql} AS exact_hit,
         (#{lexical} * #{WEIGHTS[:lexical]} + #{trigram} * #{WEIGHTS[:trigram]}
          + #{name} * #{WEIGHTS[:name]} + #{semantic} * #{WEIGHTS[:semantic]}
-         + #{exact} * #{WEIGHTS[:exact]}) AS score
+         + #{boost} * #{WEIGHTS[:exact]}) AS score
       SQL
+    end
+
+    # The "Exact match" badge (#1099). Every item of the referenced box keeps the
+    # exact boost in the score, but is only badged when the rest of the query
+    # (the words around the box reference, :rest) also matches it, or when
+    # nothing but the box reference and stopwords is left ("Box 007", "in box 7").
+    # numnode() is 0 for a blank or stopword-only tsquery.
+
+    #: () -> String
+    def exact_hit_sql
+      rest = "plainto_tsquery('english', :rest)"
+      "(CASE WHEN #{EXACT_TEXT_SQL} OR (#{BOX_HIT_SQL} AND (numnode(#{rest}) = 0 " \
+        "OR item_search_documents.search_tsvector @@ #{rest})) THEN 1 ELSE 0 END)"
     end
 
     #: (untyped vector) -> String
@@ -105,7 +133,8 @@ module Search
         "item_search_documents.search_tsvector @@ plainto_tsquery('english', :q)",
         "similarity(item_search_documents.search_text, :q) >= #{TRGM_THRESHOLD}",
         "similarity(items.name, :q) >= #{TRGM_THRESHOLD}",
-        "item_search_documents.search_text ILIKE :exact"
+        "item_search_documents.search_text ~* :exact",
+        BOX_HIT_SQL
       ]
       conditions << semantic_match_sql if vector
       "(#{conditions.join(" OR ")})"
@@ -136,12 +165,37 @@ module Search
 
     #: (untyped query, untyped vector, untyped model) -> Hash[Symbol, untyped]
     def binds(query, vector, model)
-      h = { q: query, exact: "%#{ActiveRecord::Base.sanitize_sql_like(query)}%" }
+      h = { q: query, exact: exact_pattern(query), box: box_reference(query), rest: rest_of(query) }
       if vector
         h[:vec] = "[#{vector.map { |f| f.to_f.round(8) }.join(",")}]"
         h[:model] = model
       end
       h
+    end
+
+    # Case-insensitive substring match (was ILIKE '%q%'), as a POSIX regex so a
+    # query that starts/ends on a digit can't bleed into a longer number: "Box 7"
+    # must not exact-hit "Box 70".."Box 79" (#1096). Every non-alphanumeric is
+    # backslash-escaped, which a Postgres ARE reads as that literal character.
+
+    #: (String query) -> String
+    def exact_pattern(query)
+      escaped = query.gsub(/[^[:alnum:][:space:]]/) { |c| "\\#{c}" }
+      left = query.match?(/\A\d/) ? "(^|[^0-9])" : ""
+      right = query.match?(/\d\z/) ? "([^0-9]|$)" : ""
+      "#{left}#{escaped}#{right}"
+    end
+
+    #: (String query) -> Integer?
+    def box_reference(query)
+      query[BOX_REFERENCE, "n"]&.to_i
+    end
+
+    # The query without its box reference: "microscope in box 7" -> "microscope in".
+
+    #: (String query) -> String
+    def rest_of(query)
+      query.sub(BOX_REFERENCE, " ").squish
     end
 
     #: (untyped record) -> untyped

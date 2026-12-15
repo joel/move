@@ -107,6 +107,81 @@ RSpec.describe "ReviewQueues" do
       expect(response.body).not_to include(I18n.t("review_queues.show.empty.title"))
     end
 
+    describe "caught-up state with loose pending items (#1077)" do
+      let(:box) { create(:box, move:, number: "1") }
+
+      def item_link(item, **origin) = %(href="#{move_item_path(move, item, **origin)}")
+
+      it "opens the oldest loose pending item, matching the box entry's order" do
+        media = create(:media, move:, box:)
+        create(:item, :confirmed, move:, box:, source_media: media)
+        newer = create(:item, move:, box:, review_state: "pending_review", created_at: 1.hour.ago)
+        oldest = create(:item, move:, box:, review_state: "needs_correction", created_at: 2.days.ago)
+
+        get move_review_path(move)
+
+        aggregate_failures do
+          expect(response.body).to include(I18n.t("review_queues.show.empty.review_leftover"))
+          expect(response.body).to include(item_link(oldest, from: "review_queue"))
+          expect(response.body).not_to include(item_link(newer, from: "review_queue"))
+          expect(response.body).to include(I18n.t("review_queues.show.empty.caught_up_leftover", count: 2))
+        end
+      end
+
+      it "offers no item action when nothing is left pending" do
+        media = create(:media, move:, box:)
+        create(:item, :confirmed, move:, box:, source_media: media)
+
+        get move_review_path(move)
+
+        aggregate_failures do
+          expect(response.body).to include(I18n.t("review_queues.show.empty.caught_up_description"))
+          expect(response.body).not_to include(I18n.t("review_queues.show.empty.review_leftover"))
+          expect(response.body).not_to include(I18n.t("review_queues.show.empty.view_leftover"))
+        end
+      end
+
+      it "offers no item action while a photo is still pending (the walk covers it)" do
+        pending_photo(box:)
+        create(:item, move:, box:, review_state: "pending_review")
+
+        get move_review_path(move)
+
+        expect(response.body).not_to include(I18n.t("review_queues.show.empty.review_leftover"))
+      end
+
+      it "doesn't invite a viewer to resolve an item they can't edit (#1072)" do
+        loose = create(:item, move:, box:, review_state: "pending_review")
+        viewer = create(:user)
+        create(:move_membership, move:, user: viewer, role: "viewer")
+        stub_current_user(viewer)
+
+        get move_review_path(move)
+
+        aggregate_failures do
+          expect(response.body).to include(I18n.t("review_queues.show.empty.view_leftover"))
+          expect(response.body).to include(item_link(loose))
+          expect(response.body).not_to include(I18n.t("review_queues.show.empty.review_leftover"))
+          expect(response.body).to include(
+            I18n.t("review_queues.show.empty.caught_up_leftover_read_only", count: 1)
+          )
+        end
+      end
+
+      it "doesn't invite an archived-Move member to resolve the item" do
+        loose = create(:item, move:, box:, review_state: "pending_review")
+        move.update!(status: "archived")
+
+        get move_review_path(move)
+
+        aggregate_failures do
+          expect(response.body).to include(I18n.t("review_queues.show.empty.view_leftover"))
+          expect(response.body).to include(item_link(loose))
+          expect(response.body).not_to include(I18n.t("review_queues.show.empty.review_leftover"))
+        end
+      end
+    end
+
     it "shows the nothing-to-review empty state when no photo ever produced an item" do
       get move_review_path(move)
 
