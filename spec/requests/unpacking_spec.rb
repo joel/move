@@ -75,6 +75,64 @@ RSpec.describe "Unpacking" do
     end
   end
 
+  # #1110 — the celebration offers the next box still to unpack, in numeric
+  # label order (the #694 walk), wrapping to the start; never a dead link.
+  describe "GET .../unpacking celebration — Next box (#1110)" do
+    let(:box) { create(:box, :with_room, move:, number: "9", status: "unpacked") }
+
+    def next_box_link
+      get move_box_unpacking_path(move, box)
+      response.parsed_body.at_css("a[data-next-box]")
+    end
+
+    # By text: the sidebar also links to the boxes home.
+    def back_to_boxes_link
+      response.parsed_body.css("a[href='#{move_boxes_path(move)}']")
+              .find { |a| a.text.include?(I18n.t("unpacking.back_to_boxes")) }
+    end
+
+    it "links to the next candidate in numeric (not lexical) label order" do
+      create(:box, move:, number: "2", status: "in_transit")
+      later = create(:box, move:, number: "10", status: "sealed")
+      create(:box, move:, number: "11", status: "unpacking")
+
+      link = next_box_link
+
+      expect(link["href"]).to eq(move_box_path(move, later))
+      expect(link.text).to include("Next box · Box #{later.padded_number}")
+      expect(link["class"]).to include(Components::Ui::Button::VARIANTS[:primary])
+      back = back_to_boxes_link
+      expect(back["class"]).to include(Components::Ui::Button::VARIANTS[:secondary])
+    end
+
+    it "wraps to the lowest-numbered candidate when none comes after the current box" do
+      first = create(:box, move:, number: "3", status: "unpacking")
+      create(:box, move:, number: "5", status: "sealed")
+
+      expect(next_box_link["href"]).to eq(move_box_path(move, first))
+    end
+
+    it "skips unpacked, packing, discarded and other-Move boxes" do
+      create(:box, move:, number: "10", status: "unpacked")
+      create(:box, move:, number: "11", status: "packing")
+      create(:box, move:, number: "12", status: "sealed").discard
+      create(:box, move: create(:move, created_by: user), number: "13", status: "sealed")
+      target = create(:box, move:, number: "1", status: "in_transit")
+
+      expect(next_box_link["href"]).to eq(move_box_path(move, target))
+    end
+
+    it "offers no Next box when nothing is left to unpack, keeping Back to boxes primary" do
+      create(:box, move:, number: "10", status: "unpacked")
+      create(:box, move:, number: "11", status: "packing")
+
+      expect(next_box_link).to be_nil
+      expect(response.body).not_to include(I18n.t("unpacking.next_box", number: "").strip)
+      back = back_to_boxes_link
+      expect(back["class"]).to include(Components::Ui::Button::VARIANTS[:primary])
+    end
+  end
+
   describe "PATCH .../unpacking/items/:item_id/remove" do
     it "marks the item removed and returns to the checklist" do
       box = create(:box, :with_room, move:, status: "unpacking")
@@ -374,6 +432,16 @@ RSpec.describe "Unpacking" do
 
   describe "archived move (read-only)" do
     let(:move) { create(:move, created_by: user, status: "archived") }
+
+    it "still offers Next box on the celebration but no Undo (#1110)" do
+      box = create(:box, :with_room, move:, number: "1", status: "unpacked")
+      target = create(:box, move:, number: "2", status: "sealed")
+
+      get move_box_unpacking_path(move, box)
+
+      expect(response.parsed_body.at_css("a[data-next-box]")["href"]).to eq(move_box_path(move, target))
+      expect(response.body).not_to include(move_box_unpacking_reopen_path(move, box))
+    end
 
     it "renders the checklist without remove forms" do
       box = create(:box, :with_room, move:, status: "unpacking")

@@ -4,16 +4,18 @@ module Views
   module Unpacking
     # E3 — Unpacking Mode, box-unpacked celebration. A calm, centred confirmation
     # shown once the box reaches `unpacked`: a large check, the reassurance copy,
+    # "Next box" (the next box still to unpack, #1110 — absent when none is left),
     # "Back to boxes", and an "Undo" that reopens the box (unpacked -> unpacking)
     # so removed items can be restored individually. Renders in the AppShellLayout.
     class Celebration < Views::Base
       include Phlex::Rails::Helpers::ButtonTo
 
-      #: (move: untyped, box: untyped, ?editable: untyped) -> void
-      def initialize(move:, box:, editable: false)
+      #: (move: untyped, box: untyped, ?editable: untyped, ?next_box: untyped) -> void
+      def initialize(move:, box:, editable: false, next_box: nil)
         @move = move
         @box = box
         @editable = editable
+        @next_box = next_box
       end
 
       #: () -> void
@@ -58,12 +60,24 @@ module Views
       #: () -> untyped
       def actions
         div(class: "flex w-full flex-col items-center gap-stack-gap") do
+          next_box_button if @next_box
+          # The primary action only while there is no next box to go to.
           render Components::Ui::Button.new(
             label: I18n.t("unpacking.back_to_boxes"), full_width: true,
-            href: move_boxes_path(@move)
+            variant: @next_box ? :secondary : :primary, href: move_boxes_path(@move)
           )
           undo_button if @editable
         end
+      end
+
+      # Navigation only, so read-only viewers get it too (unlike Undo).
+
+      #: () -> untyped
+      def next_box_button
+        render Components::Ui::Button.new(
+          label: I18n.t("unpacking.next_box", number: @next_box.padded_number), full_width: true,
+          href: move_box_path(@move, @next_box), data: { next_box: true }
+        )
       end
 
       #: () -> untyped

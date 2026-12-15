@@ -844,11 +844,17 @@ class ::Box < ::ApplicationRecord
   include ::Box::GeneratedAssociationMethods
 
   def self.ordered: () -> ::Box::ActiveRecord_Relation
+  def self.awaiting_unpacking: () -> ::Box::ActiveRecord_Relation
+  def self.to_unpack_after: (untyped box) -> ::Box::ActiveRecord_Relation
   def self.sorted_by: (untyped key) -> ::Box::ActiveRecord_Relation
   def self.in_number_range: (untyped from, untyped to) -> ::Box::ActiveRecord_Relation
 
   module ::Box::GeneratedRelationMethods
     def ordered: () -> ::Box::ActiveRecord_Relation
+
+    def awaiting_unpacking: () -> ::Box::ActiveRecord_Relation
+
+    def to_unpack_after: (untyped box) -> ::Box::ActiveRecord_Relation
 
     def sorted_by: (untyped key) -> ::Box::ActiveRecord_Relation
 
