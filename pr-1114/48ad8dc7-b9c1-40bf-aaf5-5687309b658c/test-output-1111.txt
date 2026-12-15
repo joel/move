@@ -1,0 +1,379 @@
+=== BEFORE THE FIX: -e 1111
+Failures:
+
+  1) Boxes POST /moves/:move_id/boxes strips a NUL byte from room_name instead of returning a 500 (#1111)
+     Failure/Error: move.rooms.where("LOWER(name) = ?", name.downcase).first || move.rooms.create!(name: name)
+
+     ArgumentError:
+       string contains null byte
+     # ./app/actions/boxes/room_resolution.rb:20:in 'Boxes::RoomResolution#find_or_create_room'
+     # ./app/actions/boxes/create.rb:33:in 'block in Boxes::Create#persist'
+     # ./app/actions/boxes/create.rb:31:in 'Boxes::Create#persist'
+     # ./app/actions/boxes/create.rb:16:in 'block in Boxes::Create#call'
+     # ./app/actions/base_action.rb:53:in 'BaseAction#with_responsible'
+     # ./app/actions/boxes/create.rb:16:in 'Boxes::Create#call'
+     # ./app/controllers/boxes_controller.rb:96:in 'BoxesController#create'
+     # ./config/initializers/apartment_elevator.rb:22:in 'MoveTenantElevator#call'
+     # ./lib/middleware/active_storage_error_cache_guard.rb:41:in 'ActiveStorageErrorCacheGuard#call'
+     # ./spec/requests/boxes_spec.rb:337:in 'block (5 levels) in <top (required)>'
+     # ./spec/requests/boxes_spec.rb:338:in 'block (4 levels) in <top (required)>'
+
+  2) Boxes POST /moves/:move_id/boxes strips a NUL byte from description instead of returning a 500 (#1111)
+     Failure/Error: built.save!
+
+     ArgumentError:
+       string contains null byte
+     # ./app/actions/boxes/create.rb:42:in 'block in Boxes::Create#persist'
+     # ./app/actions/boxes/create.rb:31:in 'Boxes::Create#persist'
+     # ./app/actions/boxes/create.rb:16:in 'block in Boxes::Create#call'
+     # ./app/actions/base_action.rb:53:in 'BaseAction#with_responsible'
+     # ./app/actions/boxes/create.rb:16:in 'Boxes::Create#call'
+     # ./app/controllers/boxes_controller.rb:96:in 'BoxesController#create'
+     # ./config/initializers/apartment_elevator.rb:22:in 'MoveTenantElevator#call'
+     # ./lib/middleware/active_storage_error_cache_guard.rb:41:in 'ActiveStorageErrorCacheGuard#call'
+     # ./spec/requests/boxes_spec.rb:337:in 'block (5 levels) in <top (required)>'
+     # ./spec/requests/boxes_spec.rb:338:in 'block (4 levels) in <top (required)>'
+
+  3) Boxes POST /moves/:move_id/boxes strips a NUL byte from number instead of returning a 500 (#1111)
+     Failure/Error: built.save!
+
+     ArgumentError:
+       string contains null byte
+     # ./app/actions/boxes/create.rb:42:in 'block in Boxes::Create#persist'
+     # ./app/actions/boxes/create.rb:31:in 'Boxes::Create#persist'
+     # ./app/actions/boxes/create.rb:16:in 'block in Boxes::Create#call'
+     # ./app/actions/base_action.rb:53:in 'BaseAction#with_responsible'
+     # ./app/actions/boxes/create.rb:16:in 'Boxes::Create#call'
+     # ./app/controllers/boxes_controller.rb:96:in 'BoxesController#create'
+     # ./config/initializers/apartment_elevator.rb:22:in 'MoveTenantElevator#call'
+     # ./lib/middleware/active_storage_error_cache_guard.rb:41:in 'ActiveStorageErrorCacheGuard#call'
+     # ./spec/requests/boxes_spec.rb:337:in 'block (5 levels) in <top (required)>'
+     # ./spec/requests/boxes_spec.rb:338:in 'block (4 levels) in <top (required)>'
+
+  4) Boxes PATCH /moves/:move_id/boxes/:id strips NUL bytes from the edited text fields instead of returning a 500 (#1111)
+     Failure/Error: move.rooms.where("LOWER(name) = ?", name.downcase).first || move.rooms.create!(name: name)
+
+     ArgumentError:
+       string contains null byte
+     # ./app/actions/boxes/room_resolution.rb:20:in 'Boxes::RoomResolution#find_or_create_room'
+     # ./app/actions/boxes/update.rb:40:in 'block in Boxes::Update#persist'
+     # ./app/actions/boxes/update.rb:37:in 'Boxes::Update#persist'
+     # ./app/actions/boxes/update.rb:19:in 'block in Boxes::Update#call'
+     # ./app/actions/base_action.rb:53:in 'BaseAction#with_responsible'
+     # ./app/actions/boxes/update.rb:19:in 'Boxes::Update#call'
+     # ./app/controllers/boxes_controller.rb:130:in 'BoxesController#update'
+     # ./config/initializers/apartment_elevator.rb:22:in 'MoveTenantElevator#call'
+     # ./lib/middleware/active_storage_error_cache_guard.rb:41:in 'ActiveStorageErrorCacheGuard#call'
+     # ./spec/requests/boxes_spec.rb:1004:in 'block (3 levels) in <top (required)>'
+
+  5) Boxes PATCH /moves/:move_id/boxes/:id/transition strips a NUL byte from the seal description instead of returning a 500 (#1111)
+     Failure/Error: box.update!(status: to)
+
+     ArgumentError:
+       string contains null byte
+     # ./app/actions/boxes/transition_status.rb:80:in 'Boxes::TransitionStatus#persist'
+     # ./app/actions/boxes/transition_status.rb:52:in 'block in Boxes::TransitionStatus#transition_locked'
+     # ./app/actions/boxes/transition_status.rb:50:in 'Boxes::TransitionStatus#transition_locked'
+     # ./app/actions/boxes/transition_status.rb:31:in 'Boxes::TransitionStatus#call'
+     # ./app/controllers/boxes_controller.rb:155:in 'BoxesController#transition'
+     # ./config/initializers/apartment_elevator.rb:22:in 'MoveTenantElevator#call'
+     # ./lib/middleware/active_storage_error_cache_guard.rb:41:in 'ActiveStorageErrorCacheGuard#call'
+     # ./spec/requests/boxes_spec.rb:1209:in 'block (3 levels) in <top (required)>'
+
+  6) Moves POST /moves strips NUL bytes from the text fields instead of returning a 500 (#1111)
+     Failure/Error: move = Move.create!(params.merge(created_by: creator)) # steep:ignore UnexpectedPositionalArgument
+
+     ArgumentError:
+       string contains null byte
+     # ./app/actions/moves/create.rb:23:in 'block in Moves::Create#persist'
+     # ./app/actions/moves/create.rb:20:in 'Moves::Create#persist'
+     # ./app/actions/moves/create.rb:10:in 'block in Moves::Create#call'
+     # ./app/actions/base_action.rb:53:in 'BaseAction#with_responsible'
+     # ./app/actions/moves/create.rb:10:in 'Moves::Create#call'
+     # ./app/controllers/moves_controller.rb:35:in 'MovesController#create'
+     # ./config/initializers/apartment_elevator.rb:22:in 'MoveTenantElevator#call'
+     # ./lib/middleware/active_storage_error_cache_guard.rb:41:in 'ActiveStorageErrorCacheGuard#call'
+     # ./spec/requests/moves_spec.rb:96:in 'block (4 levels) in <main>'
+     # ./spec/requests/moves_spec.rb:100:in 'block (3 levels) in <main>'
+
+  7) Vocabularies POST /moves/:move_id/vocabularies/:kind strips a NUL byte from the name instead of returning a 500 (#1111)
+     Failure/Error: Logidze.with_responsible(actor&.id, transactional: false, &)
+
+     ArgumentError:
+       string contains null byte
+     # ./packs/vocabularies/app/actions/vocabularies/create.rb:27:in 'Vocabularies::Create#persist'
+     # ./packs/vocabularies/app/actions/vocabularies/create.rb:17:in 'block in Vocabularies::Create#call'
+     # ./app/actions/base_action.rb:53:in 'BaseAction#with_responsible'
+     # ./packs/vocabularies/app/actions/vocabularies/create.rb:17:in 'Vocabularies::Create#call'
+     # ./app/controllers/vocabularies_controller.rb:33:in 'VocabulariesController#create'
+     # ./config/initializers/apartment_elevator.rb:22:in 'MoveTenantElevator#call'
+     # ./lib/middleware/active_storage_error_cache_guard.rb:41:in 'ActiveStorageErrorCacheGuard#call'
+     # ./spec/requests/vocabularies_spec.rb:50:in 'block (4 levels) in <main>'
+     # ./spec/requests/vocabularies_spec.rb:51:in 'block (3 levels) in <main>'
+
+  8) Vocabularies PATCH /moves/:move_id/vocabularies/:kind/:id strips a NUL byte from the new name instead of returning a 500 (#1111)
+     Failure/Error: Logidze.with_responsible(actor&.id, transactional: false, &)
+
+     ArgumentError:
+       string contains null byte
+     # ./packs/vocabularies/app/actions/vocabularies/update.rb:30:in 'Vocabularies::Update#persist'
+     # ./packs/vocabularies/app/actions/vocabularies/update.rb:20:in 'block in Vocabularies::Update#call'
+     # ./app/actions/base_action.rb:53:in 'BaseAction#with_responsible'
+     # ./packs/vocabularies/app/actions/vocabularies/update.rb:20:in 'Vocabularies::Update#call'
+     # ./app/controllers/vocabularies_controller.rb:62:in 'VocabulariesController#update'
+     # ./config/initializers/apartment_elevator.rb:22:in 'MoveTenantElevator#call'
+     # ./lib/middleware/active_storage_error_cache_guard.rb:41:in 'ActiveStorageErrorCacheGuard#call'
+     # ./spec/requests/vocabularies_spec.rb:94:in 'block (3 levels) in <main>'
+
+  9) Per-photo review POST .../items as Turbo Stream (no reload) strips a NUL byte from the name instead of returning a 500 (#1111)
+     Failure/Error:
+       item = box.items.create!(
+         move: box.move,
+         name: params[:name],
+         source_media: source_media,
+         created_via: "manual",
+         review_state: "confirmed",
+         presence_state: "in_box"
+       )
+
+     ArgumentError:
+       string contains null byte
+     # ./app/actions/items/create_manual.rb:52:in 'Items::CreateManual#persist'
+     # ./app/actions/items/create_manual.rb:17:in 'block (2 levels) in Items::CreateManual#call'
+     # ./app/actions/base_action.rb:53:in 'BaseAction#with_responsible'
+     # ./app/actions/items/create_manual.rb:17:in 'block in Items::CreateManual#call'
+     # ./app/actions/items/create_manual.rb:14:in 'Items::CreateManual#call'
+     # ./app/controllers/reviews_controller.rb:135:in 'ReviewsController#add_item'
+     # ./config/initializers/apartment_elevator.rb:22:in 'MoveTenantElevator#call'
+     # ./lib/middleware/active_storage_error_cache_guard.rb:41:in 'ActiveStorageErrorCacheGuard#call'
+     # ./spec/requests/reviews_spec.rb:519:in 'block (3 levels) in <main>'
+
+Finished in 0.41126 seconds (files took 0.99153 seconds to load)
+9 examples, 9 failures
+
+Failed examples:
+
+rspec './spec/requests/boxes_spec.rb[1:3:2]' # Boxes POST /moves/:move_id/boxes strips a NUL byte from room_name instead of returning a 500 (#1111)
+rspec './spec/requests/boxes_spec.rb[1:3:3]' # Boxes POST /moves/:move_id/boxes strips a NUL byte from description instead of returning a 500 (#1111)
+rspec './spec/requests/boxes_spec.rb[1:3:4]' # Boxes POST /moves/:move_id/boxes strips a NUL byte from number instead of returning a 500 (#1111)
+rspec ./spec/requests/boxes_spec.rb:1001 # Boxes PATCH /moves/:move_id/boxes/:id strips NUL bytes from the edited text fields instead of returning a 500 (#1111)
+rspec ./spec/requests/boxes_spec.rb:1206 # Boxes PATCH /moves/:move_id/boxes/:id/transition strips a NUL byte from the seal description instead of returning a 500 (#1111)
+rspec ./spec/requests/moves_spec.rb:94 # Moves POST /moves strips NUL bytes from the text fields instead of returning a 500 (#1111)
+rspec ./spec/requests/vocabularies_spec.rb:48 # Vocabularies POST /moves/:move_id/vocabularies/:kind strips a NUL byte from the name instead of returning a 500 (#1111)
+rspec ./spec/requests/vocabularies_spec.rb:91 # Vocabularies PATCH /moves/:move_id/vocabularies/:kind/:id strips a NUL byte from the new name instead of returning a 500 (#1111)
+rspec ./spec/requests/reviews_spec.rb:518 # Per-photo review POST .../items as Turbo Stream (no reload) strips a NUL byte from the name instead of returning a 500 (#1111)
+
+
+=== BEFORE THE rename_item FIX: reviews_spec -e 1111
+Failures:
+
+  1) Per-photo review strips a NUL byte from a renamed item instead of returning a 500 (#1111)
+     Failure/Error: item.update!(**attrs)
+
+     ArgumentError:
+       string contains null byte
+     # ./app/actions/items/confirmed_edit.rb:21:in 'Items::ConfirmedEdit#persist_confirmed_edit'
+     # ./app/actions/items/rename.rb:18:in 'block in Items::Rename#call'
+     # ./app/actions/base_action.rb:53:in 'BaseAction#with_responsible'
+     # ./app/actions/items/rename.rb:18:in 'Items::Rename#call'
+     # ./app/controllers/reviews_controller.rb:106:in 'ReviewsController#rename_item'
+     # ./config/initializers/apartment_elevator.rb:22:in 'MoveTenantElevator#call'
+     # ./lib/middleware/active_storage_error_cache_guard.rb:41:in 'ActiveStorageErrorCacheGuard#call'
+     # ./spec/requests/reviews_spec.rb:520:in 'block (2 levels) in <top (required)>'
+
+Finished in 0.26402 seconds (files took 0.89764 seconds to load)
+2 examples, 1 failure
+
+Failed examples:
+
+rspec ./spec/requests/reviews_spec.rb:517 # Per-photo review strips a NUL byte from a renamed item instead of returning a 500 (#1111)
+
+
+=== AFTER THE FIX: -e 1111
+    strips a NUL byte from room_name instead of returning a 500 (#1111)
+    strips a NUL byte from description instead of returning a 500 (#1111)
+    strips a NUL byte from number instead of returning a 500 (#1111)
+    strips NUL bytes from the edited text fields instead of returning a 500 (#1111)
+    strips a NUL byte from the seal description instead of returning a 500 (#1111)
+    strips NUL bytes from the text fields instead of returning a 500 (#1111)
+    strips a NUL byte from the name instead of returning a 500 (#1111)
+    strips a NUL byte from the new name instead of returning a 500 (#1111)
+  strips a NUL byte from a renamed item instead of returning a 500 (#1111)
+    strips a NUL byte from the name instead of returning a 500 (#1111)
+10 examples, 0 failures
+
+=== AFTER: full unit suite
+Failures:
+
+  1) Self-Healing workflow publish: the assessment embedded in the PR body cannot close its HTML comment, and still round-trips through jq
+     Failure/Error: expect(JSON.parse(out)).to eq(assessment)
+
+     JSON::ParserError:
+       unexpected character: 'bash:' at line 1 column 1
+     # ./spec/script/self_healing/workflow_spec.rb:116:in 'block (4 levels) in <main>'
+     # ./spec/script/self_healing/workflow_spec.rb:109:in 'block (3 levels) in <main>'
+
+  2) Self-Healing workflow publish: Validate the attempt accepts commits on allowed paths with an assessment
+     Failure/Error: expect(validate).to eq("ok")
+
+       expected: "ok"
+            got: "no-assessment"
+
+       (compared using ==)
+     # ./spec/script/self_healing/workflow_spec.rb:183:in 'block (3 levels) in <main>'
+
+  3) Self-Healing workflow publish: Validate the attempt accepts the bundle after main has moved on
+     Failure/Error: expect(validate).to eq("ok")
+
+       expected: "ok"
+            got: "no-assessment"
+
+       (compared using ==)
+     # ./spec/script/self_healing/workflow_spec.rb:190:in 'block (3 levels) in <main>'
+
+  4) Self-Healing workflow publish: Validate the attempt rejects a deny-listed path before anything is pushed
+     Failure/Error: expect(validate).to eq("deny-listed")
+
+       expected: "deny-listed"
+            got: "no-assessment"
+
+       (compared using ==)
+     # ./spec/script/self_healing/workflow_spec.rb:196:in 'block (3 levels) in <main>'
+
+  5) Self-Healing workflow publish: Validate the attempt rejects a bundle built on an old main that would push stale denied files
+     Failure/Error: expect(validate).to eq("deny-listed")
+
+       expected: "deny-listed"
+            got: "no-assessment"
+
+       (compared using ==)
+     # ./spec/script/self_healing/workflow_spec.rb:211:in 'block (3 levels) in <main>'
+
+  6) Self-Healing workflow publish: Validate the attempt honours a not-fixable self-assessment
+     Failure/Error: expect(validate).to eq("not-fixable")
+
+       expected: "not-fixable"
+            got: "no-assessment"
+
+       (compared using ==)
+     # ./spec/script/self_healing/workflow_spec.rb:244:in 'block (3 levels) in <main>'
+
+Finished in 1 minute 17.65 seconds (files took 1.74 seconds to load)
+3001 examples, 6 failures, 2 pending
+
+Failed examples:
+
+rspec ./spec/script/self_healing/workflow_spec.rb:105 # Self-Healing workflow publish: the assessment embedded in the PR body cannot close its HTML comment, and still round-trips through jq
+rspec ./spec/script/self_healing/workflow_spec.rb:180 # Self-Healing workflow publish: Validate the attempt accepts commits on allowed paths with an assessment
+rspec ./spec/script/self_healing/workflow_spec.rb:186 # Self-Healing workflow publish: Validate the attempt accepts the bundle after main has moved on
+rspec ./spec/script/self_healing/workflow_spec.rb:193 # Self-Healing workflow publish: Validate the attempt rejects a deny-listed path before anything is pushed
+rspec ./spec/script/self_healing/workflow_spec.rb:199 # Self-Healing workflow publish: Validate the attempt rejects a bundle built on an old main that would push stale denied files
+rspec ./spec/script/self_healing/workflow_spec.rb:241 # Self-Healing workflow publish: Validate the attempt honours a not-fixable self-assessment
+
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+Shutting down background worker
+
+=== AFTER: system suite, TEST_BROWSER=rack_test
+156 examples, 80 failures
+rspec ./spec/system/box_manage_sheet_spec.rb:40 # Box manage sheet (JS) opens the ⋮ sheet, lists the secondary actions, and deletes the box
+rspec ./spec/system/box_reuse_dimensions_js_spec.rb:42 # Reuse dimensions (JS) fills Length/Width/Height (not weight) and marks the chip pressed on tap
+rspec ./spec/system/camera_turbo_cache_js_spec.rb:66 # In-app camera across Turbo caching (JS) the E2 QR scanner restarts the camera after a history pop Turbo didn't create
+rspec ./spec/system/camera_turbo_cache_js_spec.rb:76 # In-app camera across Turbo caching (JS) the E2 QR scanner restarts the camera when Turbo renders without replacing the page
+rspec ./spec/system/camera_turbo_cache_js_spec.rb:85 # In-app camera across Turbo caching (JS) the E2 QR scanner reveals the fallback, not a black viewfinder, when the restarted camera is denied
+rspec ./spec/system/camera_turbo_cache_js_spec.rb:96 # In-app camera across Turbo caching (JS) the E2 QR scanner releases the camera on a normal navigation away
+rspec ./spec/system/camera_turbo_cache_js_spec.rb:118 # In-app camera across Turbo caching (JS) the B2 capture viewfinder restarts the camera after a history pop Turbo didn't create
+rspec ./spec/system/camera_turbo_cache_js_spec.rb:128 # In-app camera across Turbo caching (JS) the B2 capture viewfinder releases the camera on a normal navigation away
+rspec ./spec/system/camera_turbo_cache_js_spec.rb:175 # In-app camera across Turbo caching (JS) the B2 capture viewfinder a Turbo cache during a shutter grab still uploads the grabbed photo, exactly once, when the page stays mounted
+rspec ./spec/system/camera_turbo_cache_js_spec.rb:190 # In-app camera across Turbo caching (JS) the B2 capture viewfinder a Turbo cache during a shutter grab waits for the page to prove it stayed mounted when the encode finishes first
+rspec ./spec/system/camera_turbo_cache_js_spec.rb:205 # In-app camera across Turbo caching (JS) the B2 capture viewfinder a Turbo cache during a shutter grab drops the grab when a navigation replaces the page
+rspec ./spec/system/capture_and_autosave_js_spec.rb:44 # Capture & auto-save (JS) auto-submits the captured photo (no shutter) and lands a recognised photo card
+rspec ./spec/system/capture_and_autosave_js_spec.rb:79 # Capture & auto-save (JS) auto-saves an item edit (no Save button) and shows the Saved badge
+rspec ./spec/system/capture_upload_lock_js_spec.rb:210 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events starts unlocked with no failsafe armed
+rspec ./spec/system/capture_upload_lock_js_spec.rb:215 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events does not lock on a cancelled picker (change with an empty selection)
+rspec ./spec/system/capture_upload_lock_js_spec.rb:222 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events raises the lock and arms only the pre-submit failsafe when a photo is picked
+rspec ./spec/system/capture_upload_lock_js_spec.rb:230 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events keeps the lock while capture-upload is pre-submit, then recovers on failsafe expiry
+rspec ./spec/system/capture_upload_lock_js_spec.rb:245 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events swaps the pre-submit failsafe for the in-flight tier on turbo:submit-start
+rspec ./spec/system/capture_upload_lock_js_spec.rb:257 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events ignores turbo:submit-start when no upload is pending
+rspec ./spec/system/capture_upload_lock_js_spec.rb:265 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events settles on the live submission's turbo:submit-end without aborting it
+rspec ./spec/system/capture_upload_lock_js_spec.rb:278 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events settles on a turbo:submit-end that carries no formSubmission detail
+rspec ./spec/system/capture_upload_lock_js_spec.rb:289 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events ignores a foreign submission's turbo:submit-end while the live one is in flight
+rspec ./spec/system/capture_upload_lock_js_spec.rb:302 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events aborts the hung submission and unlocks when the in-flight tier expires
+rspec ./spec/system/capture_upload_lock_js_spec.rb:314 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events keeps a newer pre-submit capture's input and lock when the zombie's terminal event arrives
+rspec ./spec/system/capture_upload_lock_js_spec.rb:334 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events keeps a newer in-flight capture's lock when the zombie's terminal event arrives
+rspec ./spec/system/capture_upload_lock_js_spec.rb:350 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events still ignores a repeated zombie terminal event after the abandoned entry is consumed
+rspec ./spec/system/capture_upload_lock_js_spec.rb:363 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events remembers every zombie across a later pre-submit recovery (a set, not a slot)
+rspec ./spec/system/capture_upload_lock_js_spec.rb:381 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events still recovers, and still ignores the zombie, when stop() raises
+rspec ./spec/system/capture_upload_lock_js_spec.rb:393 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events still recovers, and still ignores the zombie, when the submission has no stop()
+rspec ./spec/system/capture_upload_lock_js_spec.rb:404 # Capture upload lock recovery (JS) with the lifecycle driven by synthetic Turbo events clears the armed failsafe when the controller disconnects
+rspec ./spec/system/capture_upload_lock_js_spec.rb:436 # Capture upload lock recovery (JS) with a real Turbo submission holds the lock in flight on the in-flight tier, then settles and resets on the real submit-end
+rspec ./spec/system/gallery_lightbox_js_spec.rb:54 # Gallery lightbox (JS) opens the lightbox on tap and sets the box link
+rspec ./spec/system/gallery_lightbox_js_spec.rb:79 # Gallery lightbox (JS) follows the slide with the caption and box link
+rspec ./spec/system/gallery_lightbox_js_spec.rb:98 # Gallery lightbox (JS) shows the photo's item chips and hides them on an item-less slide
+rspec ./spec/system/gallery_lightbox_js_spec.rb:121 # Gallery lightbox (JS) when on a touch device (thumbs-gallery) opens the thumbs-gallery with chrome that reflects the active photo
+rspec ./spec/system/gallery_lightbox_js_spec.rb:142 # Gallery lightbox (JS) when on a touch device (thumbs-gallery) dismisses the viewer on close
+rspec ./spec/system/gallery_lightbox_js_spec.rb:156 # Gallery lightbox (JS) when on a touch device (thumbs-gallery) navigates from an item chip to the seeded search
+rspec ./spec/system/gallery_pagination_js_spec.rb:55 # Gallery pagination (JS) auto-loads the next page with no click and the lightbox picks the new tiles up
+rspec ./spec/system/manual_item_showcase_js_spec.rb:45 # Manual item showcase (JS) scrolls the new item's card into view below the photo cards
+rspec ./spec/system/manual_item_showcase_js_spec.rb:56 # Manual item showcase (JS) does not replay the highlight or override the scroll on a Back visit
+rspec ./spec/system/review_pending_edits_js_spec.rb:104 # Review pending edits (JS) saves a dirty rename when the mark form submits without a blur
+rspec ./spec/system/review_pending_edits_js_spec.rb:132 # Review pending edits (JS) auto-adds typed add-item text, then marks and advances
+rspec ./spec/system/review_pending_edits_js_spec.rb:155 # Review pending edits (JS) auto-adds typed add-item text on Ignore without confirming the detection
+rspec ./spec/system/review_pending_edits_js_spec.rb:178 # Review pending edits (JS) auto-adds typed add-item text when navigating with the prev arrow (#699)
+rspec ./spec/system/review_pending_edits_js_spec.rb:207 # Review pending edits (JS) does not resubmit an add the user already submitted before clicking Mark
+rspec ./spec/system/review_pending_edits_js_spec.rb:247 # Review pending edits (JS) also submits text typed while an earlier add was still in flight
+rspec ./spec/system/review_pending_edits_js_spec.rb:268 # Review pending edits (JS) flushes a rename typed while an add was in flight when the list re-renders
+rspec ./spec/system/review_pending_edits_js_spec.rb:334 # Review pending edits (JS) keeps the rename when the add's pre-rename list lands after the rename settled
+rspec ./spec/system/review_pending_edits_js_spec.rb:358 # Review pending edits (JS) keeps a failed rename flagged when the add's list replaces the row afterwards
+rspec ./spec/system/review_pending_edits_js_spec.rb:401 # Review pending edits (JS) reverts and flags the replacement row when the adopted rename fails
+rspec ./spec/system/review_pending_edits_js_spec.rb:500 # Review pending edits (JS) does not re-send an older rename over a newer edit a list replacement brought in
+rspec ./spec/system/review_pending_edits_js_spec.rb:518 # Review pending edits (JS) still sends a rename the user edited away from and back to while it was held
+rspec ./spec/system/review_pending_edits_js_spec.rb:539 # Review pending edits (JS) keeps a deliberately re-typed duplicate name typed during an in-flight add
+rspec ./spec/system/review_pending_edits_js_spec.rb:560 # Review pending edits (JS) advances normally when nothing is pending (guard passthrough)
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:78 # Review retake viewfinder (JS) never starts the camera on its own
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:86 # Review retake viewfinder (JS) retakes the photo through the viewfinder shutter, with the re-scan kept
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:105 # Review retake viewfinder (JS) releases the camera and folds the viewfinder away on Cancel
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:118 # Review retake viewfinder (JS) falls back to the chooser when camera access is denied
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:165 # Review retake viewfinder (JS) while the retake upload is pending hides Cancel and shows the replacing status once the shutter hands off a frame
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:176 # Review retake viewfinder (JS) while the retake upload is pending brings Cancel back when the upload settles
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:189 # Review retake viewfinder (JS) while the retake upload is pending moves focus from the status to the re-armed shutter when the upload settles
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:200 # Review retake viewfinder (JS) while the retake upload is pending moves focus from the status to the start control when the camera died meanwhile
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:218 # Review retake viewfinder (JS) while the retake upload is pending hands focus to the shutter once a camera re-acquire still pending at settle resolves
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:252 # Review retake viewfinder (JS) while the retake upload is pending hands focus to the retry control when the re-acquired camera dies before it plays
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:282 # Review retake viewfinder (JS) focus when the camera resolves late leaves focus alone when access is granted
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:291 # Review retake viewfinder (JS) focus when the camera resolves late leaves focus alone when access is denied
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:301 # Review retake viewfinder (JS) focus when the camera resolves late still moves focus to the shutter when the user left it alone
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:317 # Review retake viewfinder (JS) Turbo caching the page restarts the camera after a history pop Turbo didn't create
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:329 # Review retake viewfinder (JS) Turbo caching the page restarts the camera when Turbo renders without replacing the page
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:340 # Review retake viewfinder (JS) Turbo caching the page does not start a camera the user never opened
+rspec ./spec/system/review_retake_viewfinder_js_spec.rb:350 # Review retake viewfinder (JS) Turbo caching the page releases the camera on a normal navigation away
+rspec ./spec/system/unpacking_focus_js_spec.rb:85 # Unpacking checklist focus (JS) moves focus to the next remaining row after unpacking one
+rspec ./spec/system/unpacking_focus_js_spec.rb:94 # Unpacking checklist focus (JS) moves focus to the previous row when the unpacked row was the last one
+rspec ./spec/system/unpacking_focus_js_spec.rb:102 # Unpacking checklist focus (JS) lets a keyboard user work down the box with Enter alone
+rspec ./spec/system/unpacking_focus_js_spec.rb:116 # Unpacking checklist focus (JS) keeps focus on the tapped row when the unpack is refused
+rspec ./spec/system/unpacking_focus_js_spec.rb:127 # Unpacking checklist focus (JS) moves focus to the restored item's row in the Remaining section
+rspec ./spec/system/unpacking_focus_js_spec.rb:190 # Unpacking checklist focus (JS) keeps the hand-off when an unrelated Turbo form finishes mid-flight
+rspec ./spec/system/unpacking_focus_js_spec.rb:212 # Unpacking checklist focus (JS) keeps the hand-off when an untracked form inside the surface starts mid-flight
+rspec ./spec/system/unpacking_focus_js_spec.rb:158 # Unpacking checklist focus (JS) status line + Undo (#1109) names the unpacked item in the card, in the same live regions
+rspec ./spec/system/unpacking_focus_js_spec.rb:168 # Unpacking checklist focus (JS) status line + Undo (#1109) undoes back to the row, clears the line and keeps the live regions
