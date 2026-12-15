@@ -94,7 +94,7 @@ class BoxesController < MoveScopedController
   #: () -> untyped
   def create
     result = Boxes::Create.new.call(
-      move: @move, params: box_params.to_h.symbolize_keys, creator: current_user
+      move: @move, params: box_params, creator: current_user
     )
 
     case result
@@ -128,7 +128,7 @@ class BoxesController < MoveScopedController
   #: () -> untyped
   def update
     result = Boxes::Update.new.call(
-      box: @box, params: box_params.to_h.symbolize_keys, editor: current_user
+      box: @box, params: box_params, editor: current_user
     )
 
     case result
@@ -251,7 +251,7 @@ class BoxesController < MoveScopedController
 
   #: () -> untyped
   def seal_description
-    params.dig(:box, :description) if params[:to].to_s == "sealed"
+    NulBytes.strip(params.dig(:box, :description)) if params[:to].to_s == "sealed"
   end
 
   # Items the C2 review walk can act on: unreviewed (pending_review or
@@ -475,8 +475,13 @@ class BoxesController < MoveScopedController
     }
   end
 
-  #: () -> untyped
+  # NUL bytes are dropped where the form text enters (#1111): Postgres rejects them.
+
+  #: () -> Hash[Symbol, untyped]
   def box_params
-    params.expect(box: %i[number room_name length_cm width_cm height_cm weight_kg description])
+    attributes = params.expect(
+      box: %i[number room_name length_cm width_cm height_cm weight_kg description]
+    )
+    NulBytes.strip_values(attributes.to_h.symbolize_keys)
   end
 end

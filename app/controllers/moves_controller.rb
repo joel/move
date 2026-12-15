@@ -32,7 +32,7 @@ class MovesController < TenantController
   #: () -> untyped
   def create
     authorize! Move, to: :create?, with: MovePolicy
-    result = Moves::Create.new.call(params: move_params.to_h.symbolize_keys, creator: current_user)
+    result = Moves::Create.new.call(params: move_params, creator: current_user)
 
     case result
     in Dry::Monads::Success(move)
@@ -69,10 +69,13 @@ class MovesController < TenantController
 
   private
 
-  #: () -> untyped
+  # NUL bytes are dropped where the form text enters (#1111): Postgres rejects them.
+
+  #: () -> Hash[Symbol, untyped]
   def move_params
-    params.expect(
+    attributes = params.expect(
       move: %i[name planned_on origin_address destination_address unit_system]
     )
+    NulBytes.strip_values(attributes.to_h.symbolize_keys)
   end
 end

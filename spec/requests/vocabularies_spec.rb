@@ -45,6 +45,15 @@ RSpec.describe "Vocabularies" do
       expect(response).to redirect_to(move_vocabularies_path(move, "rooms"))
     end
 
+    it "strips a NUL byte from the name instead of returning a 500 (#1111)" do
+      expect do
+        post move_vocabularies_path(move, "rooms"), params: { vocabulary: { name: "At\u0000tic" } }
+      end.to change(move.rooms, :count).by(1)
+
+      expect(move.rooms.last.name).to eq("Attic")
+      expect(response).to redirect_to(move_vocabularies_path(move, "rooms"))
+    end
+
     it "re-streams the add form with an error for a blank name" do
       post move_vocabularies_path(move, "rooms"),
            params: { vocabulary: { name: "" } }, as: :turbo_stream
@@ -74,6 +83,15 @@ RSpec.describe "Vocabularies" do
       room = create(:room, move:, name: "Kitchn")
 
       patch move_vocabulary_path(move, "rooms", room), params: { vocabulary: { name: "Kitchen" } }
+
+      expect(room.reload.name).to eq("Kitchen")
+      expect(response).to redirect_to(move_vocabularies_path(move, "rooms"))
+    end
+
+    it "strips a NUL byte from the new name instead of returning a 500 (#1111)" do
+      room = create(:room, move:, name: "Kitchn")
+
+      patch move_vocabulary_path(move, "rooms", room), params: { vocabulary: { name: "Kit\u0000chen" } }
 
       expect(room.reload.name).to eq("Kitchen")
       expect(response).to redirect_to(move_vocabularies_path(move, "rooms"))

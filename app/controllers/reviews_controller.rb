@@ -103,7 +103,7 @@ class ReviewsController < MoveScopedController
   def rename_item
     # Pass the raw scalar (not params.expect, which 400s on a blank value) so a
     # rejected name flows through Items::Rename to a consistent 422.
-    case Items::Rename.new.call(item: @item, name: params[:name].to_s, editor: current_user)
+    case Items::Rename.new.call(item: @item, name: NulBytes.strip(params[:name].to_s), editor: current_user)
     in Dry::Monads::Success(item)
       render json: { name: item.name, version: Components::Reviews::ItemRow.version(item) }
     in Dry::Monads::Failure(_)
@@ -133,7 +133,7 @@ class ReviewsController < MoveScopedController
   #: () -> untyped
   def add_item
     result = Items::CreateManual.new.call(
-      box: @box, params: { name: params.dig(:item, :name) }, creator: current_user, source_media: @media
+      box: @box, params: { name: NulBytes.strip(params.dig(:item, :name)) }, creator: current_user, source_media: @media
     )
 
     case result

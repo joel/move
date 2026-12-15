@@ -514,7 +514,24 @@ RSpec.describe "Per-photo review" do
     end
   end
 
+  it "strips a NUL byte from a renamed item instead of returning a 500 (#1111)" do
+    item = detected(name: "Cofee")
+
+    patch move_box_review_rename_item_path(move, box, media, item), params: { name: "Cof\u0000fee" }
+
+    expect(response).to have_http_status(:ok)
+    expect(item.reload.name).to eq("Coffee")
+  end
+
   describe "POST .../items as Turbo Stream (no reload)" do
+    it "strips a NUL byte from the name instead of returning a 500 (#1111)" do
+      post move_box_review_add_item_path(move, box, media),
+           params: { item: { name: "Ket\u0000tle" } }, as: :turbo_stream
+
+      expect(response).to have_http_status(:ok)
+      expect(box.items.pluck(:name)).to eq(["Kettle"])
+    end
+
     it "replaces the list with the highlighted new row and a confirmation toast" do
       detected(name: "Existing")
 
