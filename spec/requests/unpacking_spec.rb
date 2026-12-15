@@ -99,7 +99,7 @@ RSpec.describe "Unpacking" do
       link = next_box_link
 
       expect(link["href"]).to eq(move_box_path(move, later))
-      expect(link.text).to include(I18n.t("unpacking.next_box", number: later.padded_number))
+      expect(link.text).to include("Next box · Box #{later.padded_number}")
       expect(link["class"]).to include(Components::Ui::Button::VARIANTS[:primary])
       back = back_to_boxes_link
       expect(back["class"]).to include(Components::Ui::Button::VARIANTS[:secondary])
