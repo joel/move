@@ -18,8 +18,6 @@
 #                                       purge job and the controllers).
 #   InsuranceDeclarations::Generate   — the declaration entry point (pack_public).
 #   InsuranceDossierRuns::Start       — the dossier entry point (pack_public).
-#   InsuranceDossierRuns::FailStale   — the stranded-run sweep (pack_public;
-#                                       FailStaleInsuranceDossierRunsJob, #1103).
 # PRIVATE:
 #   InsuranceDossierRuns::{RecordProgress, Broadcasting, GenerateJob,
 #   ThumbnailCache}, Insurance::AuditSubscriber (wired from config/initializers,
