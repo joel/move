@@ -16,6 +16,7 @@ en:
     done_title: "Box unpacked"
     done_body: "Everything is where it needs to be. Take a breath."
     back_to_boxes: "Back to boxes"
+    next_box: "Next box · #%{number}"
     undo: "Undo"
     not_available: "This box isn't being unpacked yet."
     flash:

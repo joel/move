@@ -76,6 +76,19 @@ class Box < ApplicationRecord
 
   scope :ordered, -> { order(Arel.sql("number::bigint")) }
 
+  # Boxes that can still be unpacked: every status with a path to `unpacked`
+  # (sealed opens straight for unpacking since #738). `packing` must be sealed
+  # first, and `unpacked` is done. Feeds the celebration's "Next box" (#1110).
+  AWAITING_UNPACKING = %w[sealed in_transit unpacking].freeze
+  scope :awaiting_unpacking, -> { where(status: AWAITING_UNPACKING) }
+  # The boxes still to unpack after `box`, in numeric label order (the #694
+  # walk), wrapping around: the first sort key puts boxes numbered above it
+  # ahead of the ones before it, so `.first` is the next box or the wrap.
+  scope :to_unpack_after, lambda { |box|
+    after = sanitize_sql_array(["number::bigint > ?", box.number.to_i])
+    awaiting_unpacking.where.not(id: box.id).order(Arel.sql("(#{after}) DESC"), Arel.sql("number::bigint"), :id)
+  }
+
   # Selectable orderings for the Boxes Home list (#336). Keys are the permitted
   # `?sort=` values (a whitelist — never feed params straight to `order`). The
   # default is recency so a just-added box lands at the TOP and is never hidden

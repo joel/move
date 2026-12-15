@@ -20,13 +20,12 @@ class UnpackingController < MoveScopedController
 
   #: () -> untyped
   def show
-    editable = editable_move?
-    return render(Views::Unpacking::Celebration.new(move: @move, box: @box, editable:)) if @box.unpacked?
+    return render(Views::Unpacking::Celebration.new(move: @move, box: @box, editable: editable_move?, next_box:)) if @box.unpacked?
 
     items = authorized_scope(@box.items)
     render Views::Unpacking::Checklist.new(
       move: @move, box: @box,
-      remaining: items.in_box.ordered, unpacked: items.removed.ordered, editable:
+      remaining: items.in_box.ordered, unpacked: items.removed.ordered, editable: editable_move?
     )
   end
 
@@ -137,6 +136,11 @@ class UnpackingController < MoveScopedController
   end
 
   private
+
+  # The celebration's "Next box" (#1110): the next box still to unpack, in label order.
+
+  #: () -> untyped
+  def next_box = authorized_scope(@move.boxes).to_unpack_after(@box).first
 
   # The box was deleted by another member after this request loaded it
   # (#980): its checklist is gone, so land on the boxes home instead.
