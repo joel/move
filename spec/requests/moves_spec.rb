@@ -91,6 +91,20 @@ RSpec.describe "Moves" do
       expect(Move.find_by(name: "Beach House").move_memberships.find_by(user: user).role).to eq("admin")
     end
 
+    it "strips NUL bytes from the text fields instead of returning a 500 (#1111)" do
+      expect do
+        post moves_path, params: { move: {
+          name: "Beach\u0000 House", origin_address: "1 Old\u0000 St",
+          destination_address: "2 New\u0000 St", unit_system: "metric"
+        } }
+      end.to change(Move, :count).by(1)
+
+      expect(response).to redirect_to(moves_path)
+      expect(Move.order(:created_at).last).to have_attributes(
+        name: "Beach House", origin_address: "1 Old St", destination_address: "2 New St"
+      )
+    end
+
     it "re-renders the form with errors for an invalid move" do
       expect do
         post moves_path, params: { move: { name: "", unit_system: "metric" } }

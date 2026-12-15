@@ -184,9 +184,12 @@ class VocabulariesController < MoveScopedController
     head :not_found
   end
 
-  #: () -> untyped
+  # NUL bytes are dropped where the form text enters (#1111): Postgres rejects them.
+
+  #: () -> Hash[Symbol, untyped]
   def vocab_params
-    params.expect(vocabulary: @vocabulary.permitted_params).to_h.symbolize_keys
+    attributes = params.expect(vocabulary: @vocabulary.permitted_params)
+    NulBytes.strip_values(attributes.to_h.symbolize_keys)
   rescue ActionController::ParameterMissing
     {}
   end

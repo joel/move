@@ -63,7 +63,7 @@ module Searches
     # budget on a character boundary — `byteslice` alone can split a multibyte
     # char, so `scrub("")` drops the dangling bytes.
     def clamp(query)
-      q = query.to_s.delete("\u0000").strip
+      q = NulBytes.strip(query.to_s).strip
       return q if q.bytesize <= MAX_BYTES
 
       q.byteslice(0, MAX_BYTES).scrub("")

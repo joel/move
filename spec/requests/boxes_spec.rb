@@ -328,6 +328,20 @@ RSpec.describe "Boxes" do
       expect(move.boxes.last.room.name).to eq("Kitchen")
     end
 
+    {
+      room_name: ["Kit\u0000chen", ->(box) { box.room.name }, "Kitchen"],
+      description: ["Win\u0000ter coats", ->(box) { box.description }, "Winter coats"],
+      number: ["4\u00002", ->(box) { box.number }, "42"]
+    }.each do |field, (raw, reader, stored)|
+      it "strips a NUL byte from #{field} instead of returning a 500 (#1111)" do
+        expect { post move_boxes_path(move), params: { box: { field => raw } } }
+          .to change(move.boxes, :count).by(1)
+
+        expect(reader.call(move.boxes.last)).to eq(stored)
+        expect(response).to redirect_to(move_boxes_path(move))
+      end
+    end
+
     it "highlights the new box and offers a View link after create (#336)" do
       post move_boxes_path(move), params: { box: { room_name: "Kitchen" } }
       follow_redirect!
@@ -984,6 +998,18 @@ RSpec.describe "Boxes" do
       expect(box.room.name).to eq("Garage")
     end
 
+    it "strips NUL bytes from the edited text fields instead of returning a 500 (#1111)" do
+      box = create(:box, move:, number: "1")
+
+      patch move_box_path(move, box), params: {
+        box: { number: "4\u00002", room_name: "Gar\u0000age", description: "To\u0000ols" }
+      }
+
+      expect(response).to redirect_to(move_box_path(move, box))
+      expect(box.reload).to have_attributes(number: "42", description: "Tools")
+      expect(box.room.name).to eq("Garage")
+    end
+
     it "re-renders the form with errors for an invalid number" do
       box = create(:box, move:, number: "1")
 
@@ -1175,6 +1201,16 @@ RSpec.describe "Boxes" do
 
       expect(response).to redirect_to(move_box_path(move, box))
       expect(box.reload.status).to eq("sealed")
+    end
+
+    it "strips a NUL byte from the seal description instead of returning a 500 (#1111)" do
+      box = create(:box, :with_room, move:, number: "1", status: "packing")
+
+      patch transition_move_box_path(move, box),
+            params: { to: "sealed", box: { description: "Win\u0000ter coats" } }
+
+      expect(response).to redirect_to(move_box_path(move, box))
+      expect(box.reload).to have_attributes(status: "sealed", description: "Winter coats")
     end
 
     it "refuses to seal a box without a room and keeps it packing" do
