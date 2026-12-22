@@ -158,7 +158,7 @@ GEM
       ssrf_filter (~> 1.5)
     csv (3.3.7)
     date (3.5.1)
-    debug (1.11.2)
+    debug (1.12.0)
       irb (~> 1.10)
       reline (>= 0.3.8)
     diff-lcs (1.6.2)
@@ -496,7 +496,7 @@ GEM
       parser
       prism
       rbs (>= 1)
-    rdoc (8.1.0)
+    rdoc (8.2.0)
       erb
       prism (>= 1.6.0)
       rbs (>= 4.0.0)
