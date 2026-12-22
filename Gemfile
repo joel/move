@@ -153,7 +153,7 @@ group :test do
   gem "selenium-webdriver"
 end
 
-gem "phlex-rails", "~> 2.0"
+gem "phlex-rails", "~> 3.0"
 
 gem "foreman", "~> 0.90.0"
 
